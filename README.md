@@ -267,6 +267,8 @@ The briefing hum only played when no song was playing at all, so it almost never
 The mouse is read the same way as in D2x-Redux, so aiming and turning feel exactly as before. Nothing about mouse input, movement or physics was changed in this release.
 - **One Screenshot Per Print Screen**
 Pressing Print Screen takes one screenshot, even when Windows (the Snipping Tool) swallows the key release, which used to make it repeat on and on.
+- **Glows And Sparks Not Cut By Doors**
+Hit glows and sparks near a door frame, grate or fan are no longer sliced off with a straight edge, and shots in front of a door are no longer painted over by it.
 
 ## For testers
 
@@ -332,7 +334,7 @@ Code: `main/multibot.c`, lines 673-862.
 
 ## Changelog
 
-Everything since the clean baseline (tag `D2-SlikeNet-clean-baseline`, 2026-10-10). D2s tracks D1s feature for feature, except where noted.
+Everything since the clean baseline (tag `D2-SlikeNet-clean-baseline`, 2026-10-10).
 
 ### Multiplayer and networking
 
@@ -351,7 +353,7 @@ Everything since the clean baseline (tag `D2-SlikeNet-clean-baseline`, 2026-10-1
 
 ### Running several copies on one PC
 
-- `proxy.cfg` with `bind_ip=<ipv4>` binds that copy's game and broadcast sockets to one local address, so several copies share port 42424 (ported from D1s).
+- `proxy.cfg` with `bind_ip=<ipv4>` binds that copy's game and broadcast sockets to one local address, so several copies share port 42424.
 - Windows 11 EcoQoS opt-out (`arch/sdl/timer.c`): a window behind another one is no longer slowed down.
 
 ### Ships
@@ -365,7 +367,7 @@ Everything since the clean baseline (tag `D2-SlikeNet-clean-baseline`, 2026-10-1
 - Own custom controls, wall-aware free-fly camera, ships near the camera fade out.
 - First-person and free-view camera no longer jumps at segment borders.
 - Graphics menu FPS Counter works for observers and in observer demos.
-- Added Misc option "Show Observer Messages", a toggle for non-observers, under "No Player Chat Sound" (default on, saved as `showobsmessages`). The host relays observer chat to all players (`forward_obs_chat_to_players` in `main/net_udp.c`). No protocol change. Ported from D1s.
+- Added Misc option "Show Observer Messages", a toggle for non-observers, under "No Player Chat Sound" (default on, saved as `showobsmessages`). The host relays observer chat to all players (`forward_obs_chat_to_players` in `main/net_udp.c`). No protocol change.
 - Chat from a host that is observing shows all blue (name and text), the same blue as observer chat, and follows the same toggle.
 
 ### Demos
