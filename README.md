@@ -1,6 +1,6 @@
 # D2x-Redux-GL SLikeNet 1.2: Update News
 
-Compatible with D2x Raytracer: both games share one multiplayer protocol, so Redux and Raytracer players can play in the same match.
+Compatible with [D2x Raytracer](https://github.com/rethinkalot/D2x-Raytracer/tree/D2x-Pairity-WorkBranch): both games share one multiplayer protocol, so Redux and Raytracer players can play in the same match.
 
 ## Multiplayer
 
