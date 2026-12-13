@@ -54,6 +54,8 @@ Start a copy with -slikenet_nolink and it refuses every SLikeNet link while stil
 
 ## Observers
 
+Observing is its own part of the game. Observers have their own controls and camera, join over the same SLikeNet link as players (to the host only), see the host's chat and ping table, and can be recorded into demos.
+
 - **Own controls.** Observers get their own custom controls.
 - **Wall-aware camera.** The free-fly camera no longer passes through walls behind the ship.
 - **Steady follow.** The camera updates after the network and physics step and follows the observed ship rigidly, with no ghosting, jitter or third-person jolt.
@@ -70,6 +72,8 @@ The OBSERVERS list and streaks sit above the FPS line in every view, live and in
 Observers now get the host's ping table, so with F6 network stats and the kill list on, the kill list shows real pings instead of 0. In a normal game they are from the followed player's point of view; with Retro Protocol they are the host's ping to each player.
 
 ## Demos
+
+Demos were reworked: they are recorded and played at your own frame rate with the exact camera, so an observer demo plays back the way the match looked live.
 
 - **Recorded at your frame rate.** Demos store about one frame per rendered frame, set by your FPS cap (up to 360). They used to be fixed at 20 frames per second, which looked choppy on fast PCs. Higher rates make bigger files.
 - **Played at your frame rate.** Playback runs in real time at whatever frame rate you are running, so speed is always correct, and blends between recorded frames.
@@ -130,6 +134,10 @@ Menu boxes, the main menu (menub.pcx) and the star backgrounds behind level mess
 Going more than two sizes above your monitor in the list, or past 1.5 times its width or height, asks "Are you sure?" first: on a 1920x1080 screen the next two sizes up are fine and the third one asks. It then gives you 15 seconds to pick Keep before it switches back on its own. If the game is closed on one anyway, the next start opens at 960x540 and asks whether to go back to it, so nobody gets stuck on a screen they can't see.
 - **Enhanced Explosions**
 Explosions now throw sparks, embers and smoke, missiles leave a thin smoke trail, afterburners leave exhaust and the air above lava shimmers with heat. It is your own Graphics menu setting (Enhanced Explosions, on by default), not a host option, so each player chooses for themselves. It needs the OpenGL renderer.
+
+## OpenGL
+
+What we did to the OpenGL renderer: the effects, shields, cockpit and light we added or reworked.
 
 - **OpenGL Effects Update**
 HDR, bloom, per-pixel dynamic light, glowing shots and explosions, and Enhanced Lighting Effects as a host option, plus a Reduced Shield Flash option. The stock weapon lights are built in, and weapon_fx.cfg tunes them.
