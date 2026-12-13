@@ -3,6 +3,8 @@
 #include <windows.h>
 #include <DbgHelp.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <signal.h>
 #include <string.h>
 #include "dxxerror.h"
 #include "console.h"
@@ -76,4 +78,30 @@ LONG WINAPI win32_exception_handler(EXCEPTION_POINTERS* exceptionPointers)
 	win32_log_crash(exceptionPointers);
 	win32_create_dump(exceptionPointers);
 	return EXCEPTION_CONTINUE_SEARCH;
+}
+
+// abort() (a failed assert, C++ terminate, a fatal runtime error) skips the exception filter above: log it the same way,
+// with the game code addresses of the calls that led here, so a window that just vanishes leaves a line in the gamelog
+static void win32_abort_handler(int sig)
+{
+	void *frames[48];
+	ULONG_PTR base = (ULONG_PTR)GetModuleHandle(NULL);
+	USHORT n = CaptureStackBackTrace(0, 48, frames, NULL), i;
+	char line[900];
+	int len;
+
+	(void)sig;
+	len = snprintf(line, sizeof(line), "ABORT: abort() called, game code on the stack:");
+	for (i = 0; i < n && len < (int)sizeof(line) - 24; i++)
+		if ((ULONG_PTR)frames[i] >= base && (ULONG_PTR)frames[i] < base + 0x1000000)
+			len += snprintf(line + len, sizeof(line) - len, " exe+%llx", (unsigned long long)((ULONG_PTR)frames[i] - base));
+	con_printf(CON_URGENT, "%s\n", line);
+	con_flush_log();
+	signal(SIGABRT, SIG_DFL);
+	abort();
+}
+
+void win32_install_abort_logger(void)
+{
+	signal(SIGABRT, win32_abort_handler);
 }

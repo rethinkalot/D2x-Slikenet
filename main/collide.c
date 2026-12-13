@@ -74,8 +74,13 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "editor/editor.h"
 #endif
 #include "collide.h"
+#include "shieldfx.h"
 #include "escort.h"
+#include "lighting.h"
 #include "multibot.h"
+#ifdef OGL
+#include "ogl_particles.h"
+#endif
 
 #define WALL_DAMAGE_SCALE (128) // Was 32 before 8:55 am on Thursday, September 15, changed by MK, walls were hurting me more than robots!
 #define WALL_DAMAGE_THRESHOLD (F1_0/3)
@@ -597,7 +602,13 @@ int check_effect_blowup(segment *seg,int side,vms_vector *pnt, object *blower, i
 					vc = 3;
 				}
 
+#ifdef OGL
+				ogl_particles_quiet = 1; // a light or monitor shot out: a few sparks, no smoke or shimmer
+#endif
 				object_create_explosion( seg-Segments, pnt, dest_size, vc );
+#ifdef OGL
+				ogl_particles_quiet = 0;
+#endif
 
 				if (ec!=-1 && db!=-1 && !(Effects[ec].flags&EF_ONE_SHOT)) {
 
@@ -806,7 +817,11 @@ void collide_weapon_and_wall( object * weapon, fix hitspeed, short hitseg, short
 					weapon->ctype.laser_info.parent_num );
 			}
 			else
-				object_create_explosion( weapon->segnum, &weapon->pos, Weapon_info[weapon->id].impact_size, Weapon_info[weapon->id].wall_hit_vclip );
+			{
+				Explosion_weapon = weapon->id; // the hit takes this weapon's colour (lighting.c)
+				object_create_explosion( weapon->segnum, &weapon->pos, explosion_hit_size(weapon->id, Weapon_info[weapon->id].impact_size), Weapon_info[weapon->id].wall_hit_vclip );
+				Explosion_weapon = -1;
+			}
 
 		} else {
 			digi_link_sound_to_pos( SOUND_LASER_HIT_WATER,hitseg, 0, hitpt, 0, volume );
@@ -835,7 +850,11 @@ void collide_weapon_and_wall( object * weapon, fix hitspeed, short hitseg, short
 				if ( Weapon_info[weapon->id].damage_radius )
 					explode_badass_weapon(weapon,hitpt);
 				else
-					object_create_explosion( weapon->segnum, &weapon->pos, Weapon_info[weapon->id].impact_size, Weapon_info[weapon->id].wall_hit_vclip );
+				{
+					Explosion_weapon = weapon->id; // the hit takes this weapon's colour (lighting.c)
+					object_create_explosion( weapon->segnum, &weapon->pos, explosion_hit_size(weapon->id, Weapon_info[weapon->id].impact_size), Weapon_info[weapon->id].wall_hit_vclip );
+					Explosion_weapon = -1;
+				}
 			}
 		}
 	}
@@ -2368,6 +2387,10 @@ void collide_player_and_weapon( object * playerobj, object * weapon, vms_vector 
 	}
 #endif
 
+	// Shield bubble ripple (with Only Show Confirmed Hit Sparks, another player's waits for
+	// their game to confirm the hit: shieldfx_confirmed_hit).
+	shieldfx_player_hit(playerobj, weapon, collision_point, damage);
+
 	if (playerobj->id == Player_num)
 	{
 		if (!(Players[Player_num].flags & PLAYER_FLAGS_INVULNERABLE))
@@ -2394,7 +2417,11 @@ void collide_player_and_weapon( object * playerobj, object * weapon, vms_vector 
 
 	// Show local hit if it won't be received from player
 	if (!(Game_mode & GM_MULTI) || !Netgame.RemoteHitSpark || playerobj->id == Player_num)
+	{
+		Explosion_weapon = weapon->id; // the hit takes this weapon's colour (lighting.c)
 		object_create_explosion( playerobj->segnum, collision_point, i2f(10)/2, VCLIP_PLAYER_HIT );
+		Explosion_weapon = -1;
+	}
 
 	if ( Weapon_info[weapon->id].damage_radius ) {
 		vms_vector player2weapon;

@@ -83,7 +83,7 @@ void save_preset(void);
 
 
 static int opt_cinvul, opt_show_on_map;
-static int opt_show_on_map, opt_difficulty, opt_setpower, opt_playtime, opt_killgoal, opt_port, opt_packets, opt_shortpack, opt_show_names, opt_bright, opt_ffire, opt_retroproto, opt_respawnconcs, opt_allowcolor, opt_faircolors, opt_blackwhite;
+static int opt_show_on_map, opt_difficulty, opt_setpower, opt_playtime, opt_killgoal, opt_port, opt_packets, opt_shortpack, opt_show_names, opt_bright, opt_ffire, opt_respawnconcs, opt_allowcolor, opt_faircolors, opt_blackwhite;
 static int opt_primary_dup, opt_secondary_dup, opt_secondary_cap; 
 static int opt_spawn_no_invul, opt_spawn_short_invul, opt_spawn_long_invul, opt_spawn_preview; 
 static int opt_spawn_algorithm;
@@ -93,7 +93,9 @@ static int opt_low_vulcan;
 static int opt_original_d1_weapons, opt_born_with_burner, opt_allow_marker_view;
 static int opt_homing_update_rate;
 static int opt_remote_hit_spark;
-static int opt_allow_custom_models_textures;
+static int opt_allow_custom_models, opt_allow_custom_textures, opt_allow_particles, opt_limit_proxy;
+static int opt_allow_shield_effects;
+static int opt_allow_enhanced_turning, opt_enhanced_turning_max;
 static int opt_reduced_flash;
 static int opt_disable_gauss_splash;
 static int opt_gauss_duplicating, opt_gauss_depleting, opt_gauss_steady_recharge, opt_gauss_steady_respawn;
@@ -122,20 +124,78 @@ void net_udp_set_power (void)
 
 int net_udp_more_options_handler( newmenu *menu, d_event *event, void *userdata );
 
+// Ticks that change which items the menu shows: the menu closes, saves its values and reopens
+static int menu_rebuild, menu_refocus;
+
+static int net_udp_is_coop(void) { return Netgame.gamemode == NETGAME_COOPERATIVE; }
+static int net_udp_is_team(void) { return Netgame.gamemode == NETGAME_TEAM_ANARCHY || Netgame.gamemode == NETGAME_CAPTURE_FLAG || Netgame.gamemode == NETGAME_TEAM_HOARD; }
+
+// Copies what the menu shows into Netgame; items the menu left out (index -1) keep their value
+static void net_udp_more_apply(newmenu_item *m)
+{
+#define MV(o) (m[o].value)
+	if (opt_difficulty >= 0) Netgame.difficulty = Difficulty_level = MV(opt_difficulty);
+	if (opt_cinvul >= 0) Netgame.control_invul_time = MV(opt_cinvul)*5*F1_0*60;
+	if (opt_respawnconcs >= 0) Netgame.RespawnConcs = MV(opt_respawnconcs);
+	if (opt_limit_proxy >= 0) Netgame.LimitProxDup = MV(opt_limit_proxy);
+	if (opt_low_vulcan >= 0) Netgame.LowVulcan = MV(opt_low_vulcan);
+	if (opt_spawn_algorithm >= 0) Netgame.NewSpawnAlgorithm = MV(opt_spawn_algorithm);
+	if (opt_original_d1_weapons >= 0) Netgame.OriginalD1Weapons = MV(opt_original_d1_weapons);
+	if (opt_born_with_burner >= 0) Netgame.BornWithBurner = MV(opt_born_with_burner);
+	if (opt_allow_marker_view >= 0) Netgame.Allow_marker_view = MV(opt_allow_marker_view);
+	if (opt_disable_gauss_splash >= 0) Netgame.DisableGaussSplash = MV(opt_disable_gauss_splash);
+	if (opt_bright >= 0) Netgame.BrightPlayers = MV(opt_bright);
+	if (opt_faircolors >= 0) Netgame.FairColors = MV(opt_faircolors);
+	if (opt_allowprefcolor >= 0) Netgame.AllowPreferredColors = MV(opt_allowprefcolor);
+	if (opt_blackwhite >= 0) Netgame.BlackAndWhitePyros = MV(opt_blackwhite);
+	if (opt_show_on_map >= 0) {
+		if (MV(opt_show_on_map)) Netgame.game_flags |= NETGAME_FLAG_SHOW_MAP;
+		else Netgame.game_flags &= ~NETGAME_FLAG_SHOW_MAP;
+	}
+	if (opt_show_names >= 0) Netgame.ShowEnemyNames = MV(opt_show_names);
+	if (opt_ffire >= 0) Netgame.NoFriendlyFire = MV(opt_ffire);
+#ifdef USE_TRACKER
+	if (opt_tracker >= 0) Netgame.Tracker = MV(opt_tracker);
+#endif
+	if (opt_homing_update_rate >= 0) Netgame.HomingUpdateRate = MV(opt_homing_update_rate) + 20;
+	if (opt_remote_hit_spark >= 0) Netgame.RemoteHitSpark = MV(opt_remote_hit_spark);
+	if (opt_allow_custom_models >= 0) Netgame.AllowCustomModelsTextures = MV(opt_allow_custom_models);
+	if (opt_allow_custom_textures >= 0) Netgame.AllowCustomTextures = MV(opt_allow_custom_textures);
+	if (opt_reduced_flash >= 0) Netgame.ReducedFlash = MV(opt_reduced_flash);
+	if (opt_allowcolor >= 0) Netgame.AllowColoredLighting = MV(opt_allowcolor);
+	if (opt_allow_shield_effects >= 0) Netgame.AllowShieldEffects = MV(opt_allow_shield_effects);
+	if (opt_allow_particles >= 0) Netgame.AllowParticles = MV(opt_allow_particles);
+	if (opt_allow_enhanced_turning >= 0) Netgame.AllowEnhancedTurning = MV(opt_allow_enhanced_turning);
+	if (opt_enhanced_turning_max >= 0) Netgame.EnhancedTurningMax = MV(opt_enhanced_turning_max);
+#undef MV
+}
+
 void net_udp_more_game_options ()
 {
 	int opt=0,i=0;
-	char PlayText[80],KillText[80],srinvul[50],packstring[5];
-	char PrimDupText[80],SecDupText[80],SecCapText[80]; 
-	char HomingUpdateRateText[80];
-#ifdef USE_TRACKER
-	newmenu_item m[52];
-#else
-	newmenu_item m[51];
-#endif
+	char PlayText[80],KillText[80],srinvul[50];
+	static char packstring[5];
+	char PrimDupText[80],SecDupText[80],SecCapText[80];
+	char HomingUpdateRateText[80], TurnLimitText[40];
+	int start_item = 0;
+	newmenu_item m[60];
+	char xp[5];
 
 	snprintf(packstring,sizeof(char)*4,"%d",Netgame.PacketsPerSec);
-	
+
+rebuild:
+	opt = 0;
+	menu_rebuild = 0;
+	opt_difficulty = opt_cinvul = opt_playtime = opt_killgoal = opt_primary_dup = opt_secondary_dup = opt_secondary_cap = -1;
+	opt_respawnconcs = opt_limit_proxy = opt_setpower = opt_spawn_no_invul = opt_spawn_short_invul = opt_spawn_long_invul = opt_spawn_preview = opt_spawn_algorithm = -1;
+	opt_gauss_duplicating = opt_gauss_depleting = opt_gauss_steady_recharge = opt_gauss_steady_respawn = opt_low_vulcan = opt_original_d1_weapons = opt_born_with_burner = opt_allow_marker_view = opt_disable_gauss_splash = -1;
+	opt_bright = opt_faircolors = opt_allowprefcolor = opt_blackwhite = opt_show_on_map = opt_show_names = opt_ffire = -1;
+	opt_packets = opt_port = opt_homing_update_rate = opt_remote_hit_spark = opt_allow_custom_models = opt_allow_custom_textures = opt_reduced_flash = -1;
+	opt_allowcolor = opt_allow_shield_effects = opt_allow_particles = opt_allow_enhanced_turning = opt_enhanced_turning_max = -1;
+#ifdef USE_TRACKER
+	opt_tracker = -1;
+#endif
+
 	opt_difficulty = opt;
 	m[opt].type = NM_TYPE_SLIDER; m[opt].value=Netgame.difficulty; m[opt].text=TXT_DIFFICULTY; m[opt].min_value=0; m[opt].max_value=(NDL-1); opt++;
 
@@ -152,13 +212,12 @@ void net_udp_more_game_options ()
 	m[opt].type = NM_TYPE_SLIDER; m[opt].value=Netgame.KillGoal; m[opt].text= KillText; m[opt].min_value=0; m[opt].max_value=10; opt++;
 
 	opt_primary_dup=opt;
-	char xp[5];
-	sprintf(xp, "x%d", Netgame.PrimaryDupFactor); 
+	sprintf(xp, "x%d", Netgame.PrimaryDupFactor);
 	sprintf( PrimDupText, "Extra Primaries: %s", Netgame.PrimaryDupFactor < 2 ? "None" : xp);
 	m[opt].type = NM_TYPE_SLIDER; m[opt].value=Netgame.PrimaryDupFactor - 1; m[opt].text= PrimDupText; m[opt].min_value=0; m[opt].max_value=7; opt++;
 
 	opt_secondary_dup=opt;
-	sprintf(xp, "x%d", Netgame.SecondaryDupFactor); 
+	sprintf(xp, "x%d", Netgame.SecondaryDupFactor);
 	sprintf( SecDupText, "Extra Secondaries: %s", Netgame.SecondaryDupFactor < 2 ? "None" : xp);
 	m[opt].type = NM_TYPE_SLIDER; m[opt].value=Netgame.SecondaryDupFactor - 1; m[opt].text= SecDupText; m[opt].min_value=0; m[opt].max_value=7; opt++;
 
@@ -166,19 +225,33 @@ void net_udp_more_game_options ()
 	sprintf( SecCapText, "Cap Secondaries: %s", Netgame.SecondaryCapFactor == 0 ? "Uncapped" : (Netgame.SecondaryCapFactor == 1 ? "Max Six" : "Max Two"));
 	m[opt].type = NM_TYPE_SLIDER; m[opt].value=Netgame.SecondaryCapFactor; m[opt].text= SecCapText; m[opt].min_value=0; m[opt].max_value=2; opt++;
 
+	m[opt].type = NM_TYPE_TEXT; m[opt].text = ""; opt++;
+
+	opt_respawnconcs = opt;
+	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Respawn Concussions"; m[opt].value = Netgame.RespawnConcs; opt++;
+
+	opt_born_with_burner = opt;
+	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Spawn with Burner"; m[opt].value = Netgame.BornWithBurner; opt++;
+
+	// only matters once Extra Secondaries is x2 or more: those copies are what floods the level with proximity packs
+	if (Netgame.SecondaryDupFactor >= 2) {
+		opt_limit_proxy = opt;
+		m[opt].type = NM_TYPE_CHECK; m[opt].text = "Limit Duplicate Proxy Spawning"; m[opt].value = Netgame.LimitProxDup; opt++;
+	}
+
 	opt_setpower = opt;
 	m[opt].type = NM_TYPE_MENU;  m[opt].text = "Set Objects allowed..."; opt++;
 
 	m[opt].type = NM_TYPE_TEXT; m[opt].text = ""; opt++;
 
 	m[opt].type = NM_TYPE_TEXT; m[opt].text = "Spawn Style"; opt++;
-	opt_spawn_no_invul = opt; 
+	opt_spawn_no_invul = opt;
 	m[opt].type = NM_TYPE_RADIO; m[opt].text = "No Invuln"; m[opt].value = Netgame.SpawnStyle == SPAWN_STYLE_NO_INVUL; m[opt].group = 0; opt++;
 	opt_spawn_short_invul = opt;
 	m[opt].type = NM_TYPE_RADIO; m[opt].text = "Half Second Invuln"; m[opt].value = Netgame.SpawnStyle == SPAWN_STYLE_SHORT_INVUL; m[opt].group = 0; opt++;
 	opt_spawn_long_invul = opt;
 	m[opt].type = NM_TYPE_RADIO; m[opt].text = "Two Second Invuln"; m[opt].value = Netgame.SpawnStyle == SPAWN_STYLE_LONG_INVUL; m[opt].group = 0; opt++;
-	opt_spawn_preview = opt; 
+	opt_spawn_preview = opt;
 	m[opt].type = NM_TYPE_RADIO; m[opt].text = "Preview"; m[opt].value = Netgame.SpawnStyle == SPAWN_STYLE_PREVIEW; m[opt].group = 0; opt++;
 	opt_spawn_algorithm = opt;
 	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Use New Spawn Location Algorithm"; m[opt].value = Netgame.NewSpawnAlgorithm; opt++;
@@ -195,37 +268,47 @@ void net_udp_more_game_options ()
 	opt_gauss_steady_respawn = opt;
 	m[opt].type = NM_TYPE_RADIO; m[opt].text = "Respawning"; m[opt].value = Netgame.GaussAmmoStyle == GAUSS_STYLE_STEADY_RESPAWNING; m[opt].group = 1; opt++;
 
-	m[opt].type = NM_TYPE_TEXT; m[opt].text = ""; opt++;
-
 	opt_low_vulcan = opt;
 	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Low Vulcan Ammo"; m[opt].value = Netgame.LowVulcan; opt++;
+
+	opt_disable_gauss_splash=opt;
+	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Reduced Gauss Splash"; m[opt].value = Netgame.DisableGaussSplash; opt++;
 
 	opt_original_d1_weapons = opt;
 	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Original D1 Weapons"; m[opt].value = Netgame.OriginalD1Weapons; opt++;
 
 	m[opt].type = NM_TYPE_TEXT; m[opt].text = ""; opt++;
-	opt_born_with_burner = opt;
-	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Spawn with Burner"; m[opt].value = Netgame.BornWithBurner; opt++;
 
-	opt_respawnconcs = opt;
-	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Respawn Concussions"; m[opt].value = Netgame.RespawnConcs; opt++;	
+	opt_bright = opt;
+	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Bright player ships"; m[opt].value=Netgame.BrightPlayers; opt++;
 
 	opt_faircolors = opt;
-	m[opt].type = NM_TYPE_CHECK; m[opt].text = "All Players Blue"; m[opt].value = Netgame.FairColors; opt++;		
-
-	opt_allowcolor = opt;
-	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Allow Colored Dynamic Lighting"; m[opt].value = Netgame.AllowColoredLighting; opt++;	
+	m[opt].type = NM_TYPE_CHECK; m[opt].text = "All Players Blue"; m[opt].value = Netgame.FairColors; opt++;
 
 	opt_allowprefcolor = opt;
-	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Allow Players To Choose Their Colors"; m[opt].value = Netgame.AllowPreferredColors; opt++;	
+	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Allow Players To Choose Their Colors"; m[opt].value = Netgame.AllowPreferredColors; opt++;
+
+	opt_blackwhite = opt;
+	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Alternate Colors (Ships 6 and 7)"; m[opt].value = Netgame.BlackAndWhitePyros; opt++;
 
 	opt_allow_marker_view = opt;
 	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Allow Marker View"; m[opt].value = Netgame.Allow_marker_view; opt++;
 
-	//opt_dark_smarts = opt;
-	//m[opt].type = NM_TYPE_CHECK; m[opt].text = "Dark Smart Blobs"; m[opt].value = Netgame.DarkSmartBlobs; opt++;	
+	m[opt].type = NM_TYPE_TEXT; m[opt].text = ""; opt++;
 
+	// coop always shows the other players on the automap, so the box is left out there
+	if (!net_udp_is_coop()) {
+		opt_show_on_map=opt;
+		m[opt].type = NM_TYPE_CHECK; m[opt].text = TXT_SHOW_ON_MAP; m[opt].value=(Netgame.game_flags & NETGAME_FLAG_SHOW_MAP); opt++;
 
+		opt_show_names=opt;
+		m[opt].type = NM_TYPE_CHECK; m[opt].text = "Show enemy names on HUD"; m[opt].value=Netgame.ShowEnemyNames; opt++;
+	}
+
+	if (net_udp_is_coop() || net_udp_is_team()) {
+		opt_ffire=opt;
+		m[opt].type = NM_TYPE_CHECK; m[opt].text = "No friendly fire (Team, Coop)"; m[opt].value=Netgame.NoFriendlyFire; opt++;
+	}
 
 	m[opt].type = NM_TYPE_TEXT; m[opt].text = ""; opt++;
 
@@ -242,31 +325,7 @@ void net_udp_more_game_options ()
 	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Track this game"; m[opt].value = Netgame.Tracker; opt++;
 #endif
 
-	opt_retroproto = opt;
-	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Retro Protocol (p2p, etc.)"; m[opt].value = Netgame.RetroProtocol; opt++;
-
-
-	m[opt].type = NM_TYPE_TEXT; m[opt].text = ""; opt++;	
-
-
-	opt_show_on_map=opt;
-	m[opt].type = NM_TYPE_CHECK; m[opt].text = TXT_SHOW_ON_MAP; m[opt].value=(Netgame.game_flags & NETGAME_FLAG_SHOW_MAP); opt_show_on_map=opt; opt++;
-
-	opt_bright = opt;
-	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Bright player ships"; m[opt].value=Netgame.BrightPlayers; opt++;
-
-	opt_show_names=opt;
-	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Show enemy names on HUD"; m[opt].value=Netgame.ShowEnemyNames; opt++;
-
-	opt_ffire=opt;
-	m[opt].type = NM_TYPE_CHECK; m[opt].text = "No friendly fire (Team, Coop)"; m[opt].value=Netgame.NoFriendlyFire; opt++;
-
-
-	//opt_shortpack=opt;
-	//m[opt].type = NM_TYPE_CHECK; m[opt].text = "Short Packets (saves traffic)"; m[opt].value = Netgame.ShortPackets; opt++;
-
-	opt_blackwhite = opt;
-	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Alternate Colors (Ships 6 and 7)"; m[opt].value = Netgame.BlackAndWhitePyros; opt++;	
+	m[opt].type = NM_TYPE_TEXT; m[opt].text = ""; opt++;
 
 	opt_homing_update_rate=opt;
 	sprintf( HomingUpdateRateText, "Homing Update Rate: %d", Netgame.HomingUpdateRate);
@@ -275,30 +334,56 @@ void net_udp_more_game_options ()
 	opt_remote_hit_spark=opt;
 	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Only Show Confirmed Hit Sparks"; m[opt].value = Netgame.RemoteHitSpark; opt++;
 
-	opt_allow_custom_models_textures=opt;
-	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Allow custom models and textures"; m[opt].value = Netgame.AllowCustomModelsTextures; opt++;
+	opt_allow_custom_models=opt;
+	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Allow custom models"; m[opt].value = Netgame.AllowCustomModelsTextures; opt++;
+	opt_allow_custom_textures=opt;
+	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Allow custom textures"; m[opt].value = Netgame.AllowCustomTextures; opt++;
 
 	opt_reduced_flash=opt;
 	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Reduced flash effects"; m[opt].value = Netgame.ReducedFlash; opt++;
 
-	opt_disable_gauss_splash=opt;
-	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Disable Gauss Splash Effect"; m[opt].value = Netgame.DisableGaussSplash; opt++;
+	m[opt].type = NM_TYPE_TEXT; m[opt].text = ""; opt++;
+	m[opt].type = NM_TYPE_TEXT; m[opt].text = "OpenGL Additions"; opt++;
+
+	// off = coloured dynamic light and HDR off for every player in this game
+	opt_allowcolor = opt;
+	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Enable Lighting Effects"; m[opt].value = Netgame.AllowColoredLighting; opt++;
+	opt_allow_shield_effects=opt;
+	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Enable Shield Effects"; m[opt].value = Netgame.AllowShieldEffects; opt++;
+	// off = no smoke, sparks or heat shimmer for anybody (smoke can blind a player)
+	opt_allow_particles=opt;
+	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Enable Particle Effects"; m[opt].value = Netgame.AllowParticles; opt++;
+	// Enhanced Turning: off = classic turn caps for everyone; on = each pilot's own
+	// Enhanced Turn Limits, but never above the slider (16 = uncapped)
+	opt_allow_enhanced_turning=opt;
+	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Allow Enhanced Turning"; m[opt].value = Netgame.AllowEnhancedTurning; opt++;
+	if (Netgame.AllowEnhancedTurning) {
+		opt_enhanced_turning_max=opt;
+		if (Netgame.EnhancedTurningMax >= 16) strcpy(TurnLimitText, "Max Turn Limit: Uncapped"); else sprintf(TurnLimitText, "Max Turn Limit: %d", Netgame.EnhancedTurningMax);
+		m[opt].type = NM_TYPE_SLIDER; m[opt].text = TurnLimitText; m[opt].value = Netgame.EnhancedTurningMax; m[opt].min_value = 0; m[opt].max_value = 16; opt++;
+	}
 
 	Assert(opt <= SDL_arraysize(m));
 
-menu:
-	i = newmenu_do1( NULL, "Advanced netgame options", opt, m, net_udp_more_options_handler, NULL, 0 );
+	i = newmenu_do1( NULL, "Advanced netgame options", opt, m, net_udp_more_options_handler, m, start_item );
 
-	Netgame.control_invul_time = m[opt_cinvul].value*5*F1_0*60;
+	net_udp_more_apply(m);
+
+	if (menu_rebuild)
+	{
+		start_item = menu_refocus;
+		goto rebuild;
+	}
 
 	if (i==opt_setpower)
 	{
 		net_udp_set_power ();
-		goto menu;
+		start_item = opt_setpower;
+		goto rebuild;
 	}
 
 	Netgame.PacketsPerSec=atoi(packstring);
-	
+
 	if (Netgame.PacketsPerSec>90)
 	{
 		Netgame.PacketsPerSec=90;
@@ -310,44 +395,19 @@ menu:
 		nm_messagebox(TXT_ERROR, 1, TXT_OK, "Packet value out of range\nSetting value to 10");
 		Netgame.PacketsPerSec=10;
 	}
-	Netgame.ShortPackets=1; // always on, same as D1s: the observer needs it to link over SLikeNet (the menu item is commented out)
+	Netgame.ShortPackets=1; // always on: the observer does not link over SLikeNet without it (the menu item is commented out)
+	Netgame.RetroProtocol=1; // always on: SLikeNet has no fallback, so there is nothing to choose
+
+	if (net_udp_is_coop()) // coop always shows the other players on the automap
+		Netgame.game_flags |= NETGAME_FLAG_SHOW_MAP;
 
 	if ((atoi(UDP_HostPort)) <= 0 ||(atoi(UDP_HostPort)) > 65535)
 	{
 		net_udp_host_port_default();
 		nm_messagebox(TXT_ERROR, 1, TXT_OK, "Illegal port");
 	}
-
-	Netgame.BrightPlayers=m[opt_bright].value;
-	Netgame.ShowEnemyNames=m[opt_show_names].value;
-	Netgame.difficulty=Difficulty_level = m[opt_difficulty].value;
-	if (m[opt_show_on_map].value)
-		Netgame.game_flags |= NETGAME_FLAG_SHOW_MAP;
-	else
-		Netgame.game_flags &= ~NETGAME_FLAG_SHOW_MAP;
-	Netgame.NoFriendlyFire = m[opt_ffire].value;
-#ifdef USE_TRACKER
-	Netgame.Tracker = m[opt_tracker].value;
-#endif
-
-	Netgame.RetroProtocol = m[opt_retroproto].value;
-	Netgame.RespawnConcs  = m[opt_respawnconcs].value;
-	Netgame.AllowColoredLighting  = m[opt_allowcolor].value;
-	Netgame.FairColors  = m[opt_faircolors].value;
-	Netgame.BlackAndWhitePyros  = m[opt_blackwhite].value;
-	//Netgame.DarkSmartBlobs = m[opt_dark_smarts].value;
-	Netgame.LowVulcan = m[opt_low_vulcan].value;
-	Netgame.OriginalD1Weapons = m[opt_original_d1_weapons].value;
-	Netgame.BornWithBurner = m[opt_born_with_burner].value;
-	Netgame.AllowPreferredColors = m[opt_allowprefcolor].value;
-	Netgame.Allow_marker_view = m[opt_allow_marker_view].value;
-	Netgame.HomingUpdateRate = m[opt_homing_update_rate].value + 20;
-	Netgame.RemoteHitSpark = m[opt_remote_hit_spark].value;
-	Netgame.AllowCustomModelsTextures = m[opt_allow_custom_models_textures].value;
-	Netgame.ReducedFlash = m[opt_reduced_flash].value;
-	Netgame.DisableGaussSplash = m[opt_disable_gauss_splash].value;
-	Netgame.NewSpawnAlgorithm = m[opt_spawn_algorithm].value;
 }
+
 
 
 int net_udp_more_options_handler( newmenu *menu, d_event *event, void *userdata )
@@ -399,6 +459,13 @@ int net_udp_more_options_handler( newmenu *menu, d_event *event, void *userdata 
 				Netgame.SecondaryDupFactor=menus[opt_secondary_dup].value + 1;
 				sprintf(xp, "x%d", Netgame.SecondaryDupFactor); 
 				sprintf( menus[opt_secondary_dup].text, "Extra Secondaries: %s", Netgame.SecondaryDupFactor == 1 ? "None" : xp);
+				// the proxy-limit box shows from x2 up: reopen the menu when that changes
+				if ((Netgame.SecondaryDupFactor >= 2) != (opt_limit_proxy >= 0))
+				{
+					menu_rebuild = 1; menu_refocus = opt_secondary_dup;
+					newmenu_set_rval(menu, citem);
+					window_close(newmenu_get_window(menu));
+				}
 
 			}
 			else if (citem == opt_secondary_cap)
@@ -409,10 +476,20 @@ int net_udp_more_options_handler( newmenu *menu, d_event *event, void *userdata 
 				sprintf( menus[opt_secondary_cap].text, "Cap Secondaries: %s", Netgame.SecondaryCapFactor == 0 ? "Uncapped" : (Netgame.SecondaryCapFactor == 1 ? "Max Six" : "Max Two"));
 
 			}
+			else if (citem == opt_enhanced_turning_max)
+			{
+				if (menus[opt_enhanced_turning_max].value >= 16) strcpy(menus[opt_enhanced_turning_max].text, "Max Turn Limit: Uncapped");
+				else sprintf(menus[opt_enhanced_turning_max].text, "Max Turn Limit: %d", menus[opt_enhanced_turning_max].value);
+			}
 			else if (citem == opt_homing_update_rate)
 			{
 				Netgame.HomingUpdateRate=menus[opt_homing_update_rate].value + 20;
 				sprintf( menus[opt_homing_update_rate].text, "Homing Update Rate: %d", Netgame.HomingUpdateRate);
+			} else if (citem == opt_allow_enhanced_turning) {
+				// the max turn slider shows only while this is ticked
+				menu_rebuild = 1; menu_refocus = opt_allow_enhanced_turning;
+				newmenu_set_rval(menu, citem);
+				window_close(newmenu_get_window(menu));
 			} else if (citem == opt_spawn_no_invul) {
 				Netgame.SpawnStyle = SPAWN_STYLE_NO_INVUL;
 			} else if (citem == opt_spawn_short_invul) {
@@ -658,7 +735,7 @@ void netgame_set_defaults(void)
 	Netgame.NoFriendlyFire = 0;
 	Netgame.RetroProtocol = 1;
 	Netgame.RespawnConcs = 0;
-	Netgame.AllowColoredLighting = 0;
+	Netgame.AllowColoredLighting = 1; // Enhanced Lighting Effects allowed
 	Netgame.FairColors = 0;
 	Netgame.BlackAndWhitePyros = 1;
 	Netgame.PrimaryDupFactor = 0;
@@ -670,6 +747,12 @@ void netgame_set_defaults(void)
 	Netgame.HomingUpdateRate = 25;
 	Netgame.RemoteHitSpark = 0;
 	Netgame.AllowCustomModelsTextures = 0;
+	Netgame.AllowCustomTextures = 0;
+	Netgame.LimitProxDup = 0;
+	Netgame.AllowParticles = 1;
+	Netgame.AllowShieldEffects = 1;
+	Netgame.AllowEnhancedTurning = 1;
+	Netgame.EnhancedTurningMax = 16;
 	Netgame.ReducedFlash = 0;
 	Netgame.DisableGaussSplash = 0;
 	Netgame.Allow_marker_view = 0;

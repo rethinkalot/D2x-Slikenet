@@ -51,6 +51,10 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "multi.h"
 #include "playsave.h"
 #include "hudmsg.h"
+#ifdef OGL
+#include "ogl_particles.h"
+#include "lighting.h"
+#endif
 
 #define NEWHOMER
 
@@ -664,7 +668,11 @@ int Laser_create_new( vms_vector * direction, vms_vector * position, int segnum,
 		if (( &Objects[parent] != Viewer ) && (Objects[parent].type != OBJ_WEAPON))	{
 			// Muzzle flash
 			if (Weapon_info[obj->id].flash_vclip > -1 )
+			{
+				Explosion_muzzle = obj->id + 1; // fireball.c: no sparks from it, except the Vulcan's and Gauss's
 				object_create_muzzle_flash( obj->segnum, &obj->pos, Weapon_info[obj->id].flash_size, Weapon_info[obj->id].flash_vclip );
+				Explosion_muzzle = 0;
+			}
 		}
 
 		do_omega_stuff(&Objects[parent], position, obj);
@@ -771,7 +779,11 @@ int Laser_create_new( vms_vector * direction, vms_vector * position, int segnum,
 		(!is_observer() || !PlayerCfg.ObsHideEnergyWeaponMuzzle[get_observer_game_mode()] || weapon_type == VULCAN_ID || weapon_type == GAUSS_ID || Weapon_info[weapon_type].damage_radius)) {
 		// Muzzle flash
 		if (Weapon_info[obj->id].flash_vclip > -1 )
+		{
+			Explosion_muzzle = obj->id + 1; // fireball.c: no sparks from it, except the Vulcan's and Gauss's
 			object_create_muzzle_flash( obj->segnum, &obj->pos, Weapon_info[obj->id].flash_size, Weapon_info[obj->id].flash_vclip );
+			Explosion_muzzle = 0;
+		}
 	}
 
 	volume = F1_0;
@@ -1519,6 +1531,33 @@ void Laser_do_weapon_sequence(object *obj, int doHomerFrame, fix idealHomerFrame
 		return;
 	}
 
+#ifdef OGL
+	// Enhanced Explosions: missiles leave a thin smoke trail (not primaries, mines or bombs;
+	// a missile is a 3D model that blows up with splash damage, a laser bolt has none)
+	if (Weapon_info[obj->id].render_type == WEAPON_RENDER_POLYMODEL && Weapon_info[obj->id].damage_radius > 0 && !is_proximity_bomb_or_smart_mine(obj->id))
+	{
+		float p[3];
+		fix back = obj->size;
+		p[0] = f2fl(obj->pos.x - fixmul(obj->orient.fvec.x, back));
+		p[1] = f2fl(obj->pos.y - fixmul(obj->orient.fvec.y, back));
+		p[2] = f2fl(obj->pos.z - fixmul(obj->orient.fvec.z, back));
+		// each missile's own trail colour (D3 style); others stay grey, Mercury has no trail
+		static const struct { int id; float c[3]; } trail_tints[] = {
+			{ CONCUSSION_ID, { 1.0f, 0.70f, 0.28f } }, { HOMING_ID, { 0.30f, 0.62f, 1.0f } },
+			{ SMART_ID, { 0.55f, 1.0f, 0.25f } }, { MEGA_ID, { 1.0f, 0.35f, 0.22f } },
+			{ FLASH_ID, { 1.0f, 0.95f, 0.55f } }, { GUIDEDMISS_ID, { 0.40f, 0.65f, 1.0f } },
+			{ EARTHSHAKER_ID, { 1.0f, 0.45f, 0.20f } },
+		};
+		const float *tint = NULL;
+		int ti;
+		for (ti = 0; ti < (int)(sizeof(trail_tints) / sizeof(trail_tints[0])); ti++)
+			if (trail_tints[ti].id == obj->id)
+				tint = trail_tints[ti].c;
+		if (obj->id != MERCURY_ID)
+			ogl_particles_missile(obj-Objects, obj->signature, p, f2fl(obj->size), tint);
+	}
+#endif
+
 	if ( obj->id == FUSION_ID ) {		//always set fusion weapon to max vel
 
 		vm_vec_normalize_quick(&obj->mtype.phys_info.velocity);
@@ -1995,7 +2034,7 @@ int do_laser_firing(int objnum, int weapon_num, int level, int flags, int nfires
 			break;
 
 		case OMEGA_INDEX:
-			Laser_player_fire( objp, OMEGA_ID, 1, 1, 0, shot_orientation);
+			Laser_player_fire( objp, OMEGA_ID, 6, 1, 0, shot_orientation);
 			break;
 
 		default:

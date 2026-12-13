@@ -27,6 +27,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "strutil.h"
 #include "game.h"
 #include "multi.h"
+#include "vclip.h"
 #include "mission.h"
 #include "object.h"
 #include "laser.h"
@@ -69,6 +70,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #ifdef USE_UDP
 #include "net_udp.h"
 #include "customsnd.h"
+#include "shieldfx.h"
 #endif
 
 void multi_reset_player_object(object *objp);
@@ -1441,6 +1443,8 @@ void multi_do_frame(void)
     }
 
     multi_send_message(); // Send any waiting messages
+
+	multi_send_dmax_shields(); // for other players' shield bubbles (D2s and raytracer)
 
     if (Game_mode & GM_MULTI_ROBOTS)
     {
@@ -4950,7 +4954,7 @@ void multi_prep_level(void)
                 }
 
                 if(Netgame.SecondaryDupFactor > 1) {
-                    if(is_dupable_secondary(Objects[i].id)) {					
+                    if(is_dupable_secondary(Objects[i].id) && !(Netgame.LimitProxDup && Objects[i].id == POW_PROXIMITY_WEAPON)) {					
                         for(int dup = 0; dup < Netgame.SecondaryDupFactor - 1; dup++) {
                             objnum = obj_create(OBJ_POWERUP, Objects[i].id, Objects[i].segnum, &Objects[i].pos, &vmd_identity_matrix, Powerup_info[Objects[i].id].size, CT_POWERUP, MT_PHYSICS, RT_POWERUP);
 
@@ -6895,6 +6899,71 @@ static void multi_send_change_map(const char *mission, int level)
 // A change from the host: only stored here, it starts at the beginning of the next game frame
 // (multi_change_map_frame). The id makes a resent copy harmless, even after the level sync has cleared
 // the packet filter.
+// Our shield level and invulnerability, for the other players' shield
+// bubbles: sent when they change (at most ~12 per second) and once a second.
+//   [0] type  [1] player  [2..3] shields in 1/16 points
+//   [4] bit 0 invulnerable, bit 1 converting energy to shields
+//   [5..6] seconds invulnerable, [7..8] seconds left
+//   (both 1/64 s; left = 0xFFFF for no time limit)
+void multi_send_dmax_shields(void)
+{
+	static fix64 last_sent = 0;
+	static int last_points = -1000, last_invul = -1, last_converting = -1;
+	ubyte buf[9];
+	const fix shields = Players[Player_num].shields;
+	const int invul = (Players[Player_num].flags & PLAYER_FLAGS_INVULNERABLE) ? 1 : 0;
+	const int converting = shieldfx_is_local_converting();
+	const int points = shields < F1_0 ? (shields < 0 ? -1 : 0) : f2i(shields);
+	const fix64 since = GameTime64 - last_sent;
+	int quantized;
+	fix64 elapsed = 0, remaining = 0;
+
+	if (!(Game_mode & GM_NETWORK) || Player_num < 0)
+		return;
+	if (since >= 0 && since < F1_0 &&
+		!((points != last_points || invul != last_invul || converting != last_converting) && since >= F1_0 / 12))
+		return;
+
+	last_sent = GameTime64;
+	last_points = points;
+	last_invul = invul;
+	last_converting = converting;
+
+	quantized = shields <= 0 ? 0 : (int)(shields >> 12);
+	if (quantized > 0xFFFF)
+		quantized = 0xFFFF;
+	if (invul)
+	{
+		elapsed = GameTime64 - Players[Player_num].invulnerable_time;
+		remaining = Players[Player_num].invulnerable_time + INVULNERABLE_TIME_MAX - GameTime64;
+		if (elapsed < 0) elapsed = 0;
+		if (remaining < 0) remaining = 0;
+	}
+
+	buf[0] = MULTI_DMAX_SHIELDS;
+	buf[1] = (ubyte)Player_num;
+	PUT_INTEL_SHORT(buf + 2, (unsigned short)quantized);
+	buf[4] = (ubyte)(invul | (converting << 1));
+	PUT_INTEL_SHORT(buf + 5, (unsigned short)(elapsed >= ((fix64)0xFFFE << 10) ? 0xFFFE : (elapsed >> 10)));
+	PUT_INTEL_SHORT(buf + 7, (unsigned short)(remaining >= ((fix64)0xFFFE << 10) ? 0xFFFF : (remaining >> 10)));
+	multi_send_data(buf, 9, 0);
+}
+
+void multi_do_dmax_shields(const ubyte *buf)
+{
+	const int pnum = buf[1];
+	const fix shields = (fix)((unsigned short)GET_INTEL_SHORT(buf + 2)) << 12;
+	const int invul = (buf[4] & 1) != 0;
+	const int converting = (buf[4] & 2) != 0;
+	const fix elapsed = (fix)((unsigned short)GET_INTEL_SHORT(buf + 5)) << 10;
+	const unsigned short left = (unsigned short)GET_INTEL_SHORT(buf + 7);
+	const fix remaining = left == 0xFFFF ? -1 : ((fix)left << 10);
+
+	if (pnum < 0 || pnum >= MAX_PLAYERS || pnum == Player_num)
+		return;
+	shieldfx_remote_state(pnum, shields, invul, converting, elapsed, remaining);
+}
+
 void multi_do_change_map(const ubyte *buf)
 {
 	if (buf[1] != multi_who_is_master() || buf[11] < 1)	// only the host changes the map
@@ -7630,6 +7699,8 @@ void multi_process_data(const ubyte *buf, int len)
             multi_do_create_explosion2(buf); break;
         case MULTI_CHANGE_MAP:
             multi_do_change_map(buf); break;
+        case MULTI_DMAX_SHIELDS:
+            multi_do_dmax_shields(buf); break;
         default:
             Int3();
     }
@@ -7985,12 +8056,13 @@ int multi_change_weapon_info(void)
 
     if (!(Game_mode & GM_MULTI))
         return changed;
+    // 12.5 a hit at every skill level, with or without splash (a splash hit does its damage in the blast, up to this at the centre)
+    for (int i = 0; i < NDL; i++)
+        Weapon_info[GAUSS_ID].strength[i] = i2f(12) + F0_5;
+    changed = 1;
     if (Netgame.DisableGaussSplash) {
         Weapon_info[GAUSS_ID].mass = F1_0 / 20; // a small push (was 1/100, none to speak of); normal splash Gauss is 0.2
         Weapon_info[GAUSS_ID].damage_radius = 0;
-        for (int i = 0; i < NDL; i++)
-            Weapon_info[GAUSS_ID].strength[i] = i2f(12) + F0_5;
-        changed = 1;
     }
     return changed;
 }
@@ -8054,4 +8126,7 @@ multi_do_create_explosion2(const ubyte *buf)
     type = GET_INTEL_INT(buf + count); count += 4;
 
     object_create_explosion(segnum, &new_pos, size, type);
+    // a confirmed hit on that player: their shield bubble ripples too (shieldfx.c)
+    if (type == VCLIP_PLAYER_HIT)
+        shieldfx_confirmed_hit(pnum, &new_pos);
 }

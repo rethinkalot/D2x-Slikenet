@@ -2928,6 +2928,12 @@ void net_udp_send_game_info(struct _sockaddr sender_addr, ubyte info_upid, ubyte
         if(info_upid == UPID_GAME_INFO) {
             PUT_INTEL_INT(buf + len, netgame_token); len += 4; 
         }
+        buf[len] = Netgame.AllowShieldEffects; len++; // last, so builds without it just ignore it
+        buf[len] = Netgame.AllowEnhancedTurning; len++; // after it, the same way
+        buf[len] = Netgame.EnhancedTurningMax; len++;
+        buf[len] = Netgame.LimitProxDup; len++; // and these after that, the same way
+        buf[len] = Netgame.AllowParticles; len++;
+        buf[len] = Netgame.AllowCustomTextures; len++;
 
         Assert(len <= sizeof(buf));
 
@@ -3198,6 +3204,27 @@ int net_udp_process_game_info(ubyte *data, int data_len, struct _sockaddr game_a
             con_printf(CON_DEBUG, "Set token %d for UPID_GAME_INFO in net_udp_process_game_info\n", netgame_token); 
         }
 
+        // Host option at the very end; a host without it allows shield bubbles.
+        Netgame.AllowShieldEffects = 1;
+        if (len < data_len) {
+            Netgame.AllowShieldEffects = data[len]; len++;
+        }
+        // Enhanced Turning: a host without these allows it fully (as before)
+        Netgame.AllowEnhancedTurning = 1;
+        Netgame.EnhancedTurningMax = 16;
+        if (len + 2 <= data_len) {
+            Netgame.AllowEnhancedTurning = data[len]; len++;
+            Netgame.EnhancedTurningMax = data[len]; len++;
+        }
+        // a host without these: no proxy limit, particles allowed, textures follow the models switch
+        Netgame.LimitProxDup = 0;
+        Netgame.AllowParticles = 1;
+        Netgame.AllowCustomTextures = Netgame.AllowCustomModelsTextures;
+        if (len + 3 <= data_len) {
+            Netgame.LimitProxDup = data[len]; len++;
+            Netgame.AllowParticles = data[len]; len++;
+            Netgame.AllowCustomTextures = data[len]; len++;
+        }
         if (len > data_len) {
             char err_mess[200];
             snprintf(err_mess, sizeof(err_mess), "game info size incorrect; received %d, expected %d",  data_len, len);

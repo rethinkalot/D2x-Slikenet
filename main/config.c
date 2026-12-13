@@ -67,8 +67,12 @@ static const char MultisampleStr[] ="Multisample";
 static const char CustomModelsStr[] ="CustomModels";
 static const char CustomTexturesStr[] ="CustomTextures";
 static const char ReducedFlashStr[] ="ReducedFlash";
+static const char ReducedShieldFlashStr[] = "ReducedShieldFlash";
+static const char HdrStr[] ="HDR";
+static const char EnhancedExplosionsStr[] ="EnhancedExplosions";
 static const char ClassicDepthStr[] ="ClassicDepth";
 static const char FPSIndicatorStr[] ="FPSIndicator";
+static const char FOVStr[] ="FOV";
 static const char GrabinputStr[] ="GrabInput";
 static const char BorderlessWindowStr[] ="BorderlessWindow";
 static const char GamePortStr[] ="GamePort";
@@ -143,8 +147,12 @@ int ReadConfigFile()
 	// Off by default: full-strength flashes are what D1/D2 players expect unless
 	// they deliberately ask for calmer effects.
 	GameCfg.ReducedFlash = 0;
+	GameCfg.ReducedShieldFlash = 0;
+	GameCfg.Hdr = 1;
+	GameCfg.EnhancedExplosions = 1;
 	GameCfg.ClassicDepth = 0;
 	GameCfg.FPSIndicator = 0;
+	GameCfg.FOV = 90;
 	GameCfg.Grabinput = 1;
 	GameCfg.BorderlessWindow = 0;
 	GameCfg.GamePort = 0;
@@ -268,10 +276,22 @@ int ReadConfigFile()
 				GameCfg.UseCustomTextures = strtol(value, NULL, 10);
 			else if (!strcmp(token, ReducedFlashStr))
 				GameCfg.ReducedFlash = strtol(value, NULL, 10);
+			else if (!strcmp(token, ReducedShieldFlashStr))
+				GameCfg.ReducedShieldFlash = strtol(value, NULL, 10);
+			else if (!strcmp(token, HdrStr))
+				GameCfg.Hdr = strtol(value, NULL, 10);
+			else if (!strcmp(token, EnhancedExplosionsStr))
+				GameCfg.EnhancedExplosions = strtol(value, NULL, 10);
 			else if (!strcmp(token, ClassicDepthStr))
 				GameCfg.ClassicDepth = strtol(value, NULL, 10);
 			else if (!strcmp(token, FPSIndicatorStr))
 				GameCfg.FPSIndicator = strtol(value, NULL, 10);
+			else if (!strcmp(token, FOVStr))
+			{
+				GameCfg.FOV = strtol(value, NULL, 10);
+				if (GameCfg.FOV < 90) GameCfg.FOV = 90;
+				if (GameCfg.FOV > 120) GameCfg.FOV = 120;
+			}
 			else if (!strcmp(token, GrabinputStr))
 				GameCfg.Grabinput = strtol(value, NULL, 10);
 			else if (!strcmp(token, BorderlessWindowStr))
@@ -346,8 +366,12 @@ int WriteConfigFile()
 	PHYSFSX_printf(infile, "%s=%i\n", CustomModelsStr, GameCfg.UseCustomModels);
 	PHYSFSX_printf(infile, "%s=%i\n", CustomTexturesStr, GameCfg.UseCustomTextures);
 	PHYSFSX_printf(infile, "%s=%i\n", ReducedFlashStr, GameCfg.ReducedFlash);
+	PHYSFSX_printf(infile, "%s=%i\n", ReducedShieldFlashStr, GameCfg.ReducedShieldFlash);
+	PHYSFSX_printf(infile, "%s=%i\n", HdrStr, GameCfg.Hdr);
+	PHYSFSX_printf(infile, "%s=%i\n", EnhancedExplosionsStr, GameCfg.EnhancedExplosions);
 	PHYSFSX_printf(infile, "%s=%i\n", ClassicDepthStr, GameCfg.ClassicDepth);
 	PHYSFSX_printf(infile, "%s=%i\n", FPSIndicatorStr, GameCfg.FPSIndicator);
+	PHYSFSX_printf(infile, "%s=%i\n", FOVStr, GameCfg.FOV);
 	PHYSFSX_printf(infile, "%s=%i\n", GrabinputStr, GameCfg.Grabinput);
 	PHYSFSX_printf(infile, "%s=%i\n", BorderlessWindowStr, GameCfg.BorderlessWindow);
 	PHYSFSX_printf(infile, "%s=%i\n", GamePortStr, GameCfg.GamePort);

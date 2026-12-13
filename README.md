@@ -1,4 +1,6 @@
-# D2X-Redux SLikeNet: Update News
+# D2x-Redux-GL SLikeNet 1.2: Update News
+
+Compatible with D2x Raytracer: both games share one multiplayer protocol, so Redux and Raytracer players can play in the same match.
 
 ## Multiplayer
 
@@ -126,6 +128,17 @@ The Fullscreen and Borderless window boxes in Screen Resolution now give four re
 Menu boxes, the main menu (menub.pcx) and the star backgrounds behind level messages now read 24-bit PCX files: millions of colours instead of 256. A 24-bit picture goes straight to the screen with no palette, so it can never change the colours of the menu text. That is what used to turn menu lettering the wrong colour after changing resolution or graphics settings. 8-bit PCX files still work and keep their own palette.
 - **Safer Resolution Changes**
 Going more than two sizes above your monitor in the list, or past 1.5 times its width or height, asks "Are you sure?" first: on a 1920x1080 screen the next two sizes up are fine and the third one asks. It then gives you 15 seconds to pick Keep before it switches back on its own. If the game is closed on one anyway, the next start opens at 960x540 and asks whether to go back to it, so nobody gets stuck on a screen they can't see.
+- **Enhanced Explosions**
+Explosions now throw sparks, embers and smoke, missiles leave a thin smoke trail, afterburners leave exhaust and the air above lava shimmers with heat. It is your own Graphics menu setting (Enhanced Explosions, on by default), not a host option, so each player chooses for themselves. It needs the OpenGL renderer.
+
+- **OpenGL Effects Update**
+HDR, bloom, per-pixel dynamic light, glowing shots and explosions, and Enhanced Lighting Effects as a host option, plus a Reduced Shield Flash option. The stock weapon lights are built in, and weapon_fx.cfg tunes them.
+- **Shield Bubbles**
+Shields draw as a bubble the size of the ship's hit sphere, with ripples on confirmed hits and a spawn-in bubble.
+- **3D Cockpit And VR**
+SLikeNet's 3D cockpit with scene lighting, an invulnerability glow and a see-through cloak, plus VR support with `-vrlights` and `-vrglow` and a VR spawn bubble.
+- **Overlay Walls No Longer Darker**
+Walls with an overlay texture are no longer darker than plain walls in OpenGL.
 
 ## Options
 
@@ -137,6 +150,10 @@ Going more than two sizes above your monitor in the list, or past 1.5 times its 
 The resolution box has a normal cursor: Left and Right move it, Home and End jump to either end, Backspace deletes before the cursor and Delete after it. Right at the end steps to the next bigger resolution of the current shape, and Left at the start to the next smaller one.
 - **Enter On Fullscreen And Borderless**
 Space ticks the boxes as before. Enter on a ticked box applies the window mode straight away, Enter on an empty box does nothing, and a quick double Enter ticks it and applies it.
+- **FOV Up To 110 In Multiplayer**
+The FOV slider (90-120) is client side. In single player and co-op it goes all the way to 120. In every other multiplayer mode it stops at 110, so nobody sees much wider than the rest. Opening the menu in a multiplayer game does not change your saved FOV, so your wider single-player setting comes back afterwards.
+- **Enhanced Lighting Off Keeps A Grey Light**
+With Enhanced Lighting Effects unticked, shots and explosions still light the walls with the game's own grey light, with just a faint tint of their colour: light blue lasers, orange-yellow vulcan, gauss and explosions, bluish spreadfire and homers, green smart missiles and a yellow flare. Bloom and the other extra effects are off. The host's Enhanced Lighting Effects switch is a permission: when the host turns it off, everyone gets this grey light, and when it is on, each player's own setting decides. Outside a netgame you keep your own setting.
 
 ## DXA Graphics
 
@@ -238,3 +255,141 @@ Clicking a resolution ticks it without changing your screen, and clicking the ti
 Discord and OBS screen capture no longer freeze on one frame in Fullscreen Borderless. Windows took the monitor-sized window for real fullscreen and skipped the desktop that capture reads from, so the window is now one pixel taller than the screen.
 - **Briefing Hum Without Music**
 The briefing hum only played when no song was playing at all, so it almost never did. It now plays whenever the music volume is 0 or no music is playing, two FX steps below your other sounds, and stays off while music plays.
+- **Mouse Matches D2x-Redux**
+The mouse is read the same way as in D2x-Redux, so aiming and turning feel exactly as before. Nothing about mouse input, movement or physics was changed in this release.
+- **One Screenshot Per Print Screen**
+Pressing Print Screen takes one screenshot, even when Windows (the Snipping Tool) swallows the key release, which used to make it repeat on and on.
+
+## For testers
+
+- Console traffic. Orange `[TX]` and blue `[RX]` lines, a 5-second summary and a PData line. The log ends with lane and channel totals.
+
+---
+
+## Developer Notes
+
+### Ports
+
+- Gameplay uses one port. SLikeNet opens the socket on the game port (42424 by default) and the game's plain UDP shares it (`main/net_udp_socket.c`, `udp_open_socket`). SLikeNet's receive thread claims its own traffic and queues the game's plain datagrams for the game (`main/slikenet_bridge.cpp`).
+- Other sockets: the tracker uses its own port (socket 2). Socket 1 opens only for a custom port, to keep 42424 open for LAN broadcast discovery.
+- No plain-UDP fallback. If SLikeNet can't bind, it retries 10 times at 50 ms intervals, then host or join fails. Per-peer fallback remains: until a peer finishes the SLikeNet handshake, its packets go out as plain UDP on the same socket.
+- The earlier "game port + 1000" lane was removed in commit `ba084aab`.
+
+### Lane lifecycle (leave and rejoin)
+
+- Every open path (host start, manual join, game list) goes through `udp_open_socket`, which closes the old socket first. That calls `slikenet_shutdown()`, and `slikenet_startup()` shuts down again before starting, so a stale lane cannot survive a reopen.
+- Closing happens on a clean leave (`multi_leave_game` → `net_udp_leave_game` → `net_udp_close`), on cancelling a join or host setup screen, and on a failed wait for sync.
+- Leaving waits at most 100 ms (`peer->Shutdown(100)`). The last test showed the host dropping the player in the same second.
+- The no-packet timeout is disabled: `net_udp_timeout_check` returns early (`main/net_udp.c`), so the 15 s `UDP_TIMEOUT` no longer drops anyone. A player who vanishes without leaving (crash, unplugged) keeps their slot until the host ends the game. The 15 s unacknowledged-packet drop in `net_udp_noloss_process_queue` (players and observers) is commented out too: the packet is just discarded from the queue. One path remains: a full reliable-packet queue still dumps a player who never acknowledges, and a client then leaves with a "failed sending important packets (queue full)" message.
+- Weak spot: if the port stays busy through all 10 retries, host start and join return silently. Only the console shows "NOT STARTED". Worth adding a message box.
+- Not traced: being kicked, a host crash, and the end-of-level path.
+
+### proxy.cfg
+
+- One line, `bind_ip=<ipv4>`, in the working directory. It makes that copy bind its game and broadcast sockets to that one local address. The tracker socket is not affected. An invalid IP prints a red warning and falls back to all addresses.
+- Not the same as the game's relay feature (`UPID_PROXY`, `CONNT_PROXY`), which sends packets through the host when two players can't reach each other directly. That code is untouched.
+
+### Why SLikeNet is better than the old code
+
+Design improvements read from the code, not measurements. The one local test lost 2 of about 2400 packets, which says nothing about the internet.
+
+- Sequenced positions. A late or out-of-order position packet is dropped and the newest wins.
+- Real delivery modes. Reliable packets are tracked by SLikeNet, with the game's ACK layer still on top. Non-critical ones stay unreliable. The ACK sequence is now 32-bit, so long games don't wrap it.
+- Handshake. Connections are established by a token-checked hello, with a connect state per peer.
+- NAT. Joiners dial out to lower-numbered players and the host. The bridge remembers each peer's real address even if NAT changes it.
+- One socket. One port to forward, and no second port to collide with.
+- Diagnostics. Per-lane totals and a PData rate line in the log and `memlog.txt`.
+
+### How robot smoothing works
+
+Code: `main/multibot.c`, lines 673-862.
+
+**Old behavior.** Each robot-position packet nudged the robot toward the new pose and also fed an invented velocity into the physics. That overshot, the next packet pulled it back, and the robot vibrated.
+
+**New behavior, per frame** (`multi_interp_update_robots`, after the network is read):
+
+1. **Record.** `robot_interp_push` stores position, orientation and local arrival time for the last 4 poses of each robot, plus a smoothed gap between that robot's poses (3/4 old, 1/4 new).
+2. **Zero velocity.** On every pose packet the robot's velocity is set to 0, so physics never moves a remote robot between packets.
+3. **Delay.** Draw time is "now minus delay". Delay is 1.25x the robot's own pose interval, clamped to 62-125 ms. The default interval is 50 ms.
+4. **Blend.** Find the two received poses on either side of the draw time. Position is a straight line between them. The facing and right vectors are blended and re-normalized.
+5. **No extrapolation.** If the draw time is past the newest pose, the robot is held there.
+
+**Limits:**
+
+- No new pose for 0.75 s: the robot is left alone.
+- Silence over 1 s, time going backwards, or a jump over 80 units (teleport or reused object slot): history restarts.
+- Skipped: exploding robots and robots you own. Two poses read in one frame keep only the newer.
+
+**Cost:** other players' robots show about 60-125 ms behind their real position. Same idea as the ship interpolation.
+
+## Changelog
+
+Everything since the clean baseline (tag `D2-SlikeNet-clean-baseline`, 2026-10-10). D2s tracks D1s feature for feature, except where noted.
+
+### Multiplayer and networking
+
+- SLikeNet carries in-game traffic (ship positions, combat actions) on the game port, alongside plain UDP. Both share one socket on port 42424 by default (`main/slikenet_bridge.cpp`, `main/net_udp_socket.c`).
+- Datagram filter on the receive thread: SLikeNet takes its own packets and queues the game's plain datagrams (128 slots) for the game.
+- Token-checked hello handshake. Joiners dial lower-numbered players and the host; observers dial the host only. Per-peer fallback to plain UDP until a peer finishes the handshake.
+- No plain-UDP fallback if the lane cannot bind: 10 retries at 50 ms, then host or join fails.
+- Packets Per Second up to 90 (co-op interpolation assumes 60). Frame rates up to 360 FPS.
+- HUD link status at match start: "SLikeNet Peer Link Success" or "SLikeNet Peer Link Failure" per player.
+- Handshake diagnostics in the console: `SLikeNet Handshake OUT` on each connect attempt, `SLikeNet Handshake IN` every 5 s while handshakes arrive. Lane totals added to `memlog.txt`.
+- The 15 s no-packet player timeout is disabled (`net_udp_timeout_check` returns early). The 15 s unacknowledged-packet kick in `net_udp_noloss_process_queue` is commented out for players and observers. A full reliable-packet queue still dumps a non-acknowledging player.
+- Anti-cheat: only original Descent data files (checked by HAM hash) are allowed online.
+- Short Packets is always on, because observers need it to link over SLikeNet. There is no menu item, and a saved game profile can't turn it off.
+- Fixed a crash when leaving a game and rejoining manually.
+- Multiplayer protocol version raised from 30005 to 30006 ("Redux 1.1 + SLikeNet in-game transport", commit `4c4c860c`). Builds from the baseline cannot join games from this version.
+
+### Running several copies on one PC
+
+- `proxy.cfg` with `bind_ip=<ipv4>` binds that copy's game and broadcast sockets to one local address, so several copies share port 42424 (ported from D1s).
+- Windows 11 EcoQoS opt-out (`arch/sdl/timer.c`): a window behind another one is no longer slowed down.
+
+### Ships
+
+- Remote ships are drawn between two real updates (`multi_interp_update_remote`), now also re-applied after physics each frame. A ship that crosses a segment boundary mid-interval no longer snaps to its newest pose; it only snaps when the interpolated point lands in a third segment.
+- Co-op robots controlled by another player move only by network updates, sent 20 times per second, with no local drift, wobble or added delay. A robot in its death roll keeps its local tumble. Robot AI behaves more consistently between players.
+
+### Observers
+
+- Camera update moved to run after the network and physics step, with a rigid third-person follow. This fixes the ship jolting in third person.
+- Own custom controls, wall-aware free-fly camera, ships near the camera fade out.
+- First-person and free-view camera no longer jumps at segment borders.
+- Graphics menu FPS Counter works for observers and in observer demos.
+- Added Misc option "Show Observer Messages", a toggle for non-observers, under "No Player Chat Sound" (default on, saved as `showobsmessages`). The host relays observer chat to all players (`forward_obs_chat_to_players` in `main/net_udp.c`). No protocol change. Ported from D1s.
+- Chat from a host that is observing shows all blue (name and text), the same blue as observer chat, and follows the same toggle.
+
+### Demos
+
+- Recorded at your frame rate (up to 360 FPS) instead of a fixed 20 FPS. Played back in real time at your frame rate, blending between recorded frames.
+- Demos store the main view's exact position and orientation, and ship smoothing runs while recording, so an observer demo plays back the way it looked live.
+- Demo version 16. Demos recorded by older builds no longer play.
+- No seam when the playback camera crosses a segment.
+- Playback HUD shows live `FPS` and the recorded `DEMO` rate. The `DEMO` readout no longer jumps around.
+- Afterburner states are recorded and replayed, and playback plays the afterburner sound. HUD no longer blanks when fast-forwarding as an observer. Fast-forward and rewind steps scale with the FPS cap.
+
+### HUD and options
+
+- HUD messages stay 1.5x longer: single message 4.5 s (was 3 s), stacked 3 s each (was 2 s), repeats reset to 3 s (`main/hud.c`).
+- Speedrun timers RTA and IGT, toggled in the Misc menu. Timer issues fixed.
+- "Suppress HUD Messages (SP)", graphics/texture/model toggles.
+- Reduced Flash is your own Graphics menu setting. Off is off everywhere; on in multiplayer also needs the host's Reduced Flash option.
+- Optional velocity meter in the Misc menu. Velocity is recorded into demos whether or not the readout is shown.
+- Original D1 weapons toggle for single-player.
+- Power-ups: fixed 3D model orientation and rotation.
+
+### Build and repository
+
+- Release build (about 5.8 MB), SLikeNet linked with `--whole-archive`.
+- Removed stray root files (`.clinerules`, `Checklist.txt`) and the workspace `skills/` copies; Ponytail and caveman now come from user-level plugins.
+
+### BugFixes
+
+- Ship interpolation history no longer stores samples while a player is a ghost, so a respawning ship isn't drawn or fired from its death position (`multi_interp_push_position`, `main/multi.c`).
+- A fire packet that arrives while the sender is still a ghost revives the ship but drops that shot (`multi_do_fire`, `main/multi.c`).
+- `allowed_to_fire_flare` refuses while the player is dead, closing the Preview spawn path (`main/game.c`).
+- SLikeNet positions use `IMMEDIATE_PRIORITY`, so they don't wait for the thread's 10 ms tick (`main/slikenet_bridge.cpp`).
+- SLikeNet unreliable timeout lowered from 1000 ms to 100 ms (`SLIKENET_UNRELIABLE_TIMEOUT_MS`).
+- `timer_update` no longer overflows 32 bits every 65.5 s (`arch/sdl/timer.c`).
+- `Packet OUT` / `Packet IN` console lines commented out; counters and summary lines unchanged (`main/net_udp_socket.c`).

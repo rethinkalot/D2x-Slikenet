@@ -32,6 +32,9 @@ int ogl_init_load_library(void);
 #  define GL_CLAMP_TO_EDGE GL_CLAMP
 # endif
 #endif
+#ifndef OGLES
+#include "ogl_gx.h" // the fixed-function calls on a core-profile context
+#endif
 
 #include "gr.h"
 #include "palette.h"
@@ -114,6 +117,7 @@ bool g3_draw_tmap_2(int nv,const g3s_point **pointlist,g3s_uvl *uvl_list,g3s_lrg
 
 void ogl_draw_vertex_reticle(int cross,int primary,int secondary,int color,int alpha,int size_offs);
 void ogl_toggle_depth_test(int enable);
+void ogl_enable_textures(void);
 void ogl_set_blending();
 int pow2ize(int x);//from ogl.c
 

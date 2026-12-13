@@ -48,11 +48,21 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "newmenu.h"
 #include "u_mem.h"
 #include "piggy.h"
+#include "strutil.h"
 #include "timer.h"
 #include "effects.h"
 #include "playsave.h"
+#include "cockpit3d.h"
+#include "vr.h"
+#include "config.h"
+#include "shieldfx.h"
+#ifdef OGL
+#include "shieldfx_gl.h"
+#endif
 #ifdef OGL
 #include "ogl_init.h"
+#include "ogl_fx.h"
+#include "ogl_particles.h"
 #endif
 #include "args.h"
 
@@ -91,6 +101,31 @@ vms_vector Viewer_eye;  //valid during render
 int	N_render_segs;
 
 fix Render_zoom = 0x9000;					//the player's zoom factor
+
+// FOV slider: single player and co-op get the full range. Every other multiplayer mode
+// (anarchy, team, CTF, hoard, bounty...) is capped at 110, so nobody sees much wider than the rest.
+#define GAME_FOV_ANARCHY_MAX 110
+int game_fov_max(void)
+{
+	return ((Game_mode & GM_MULTI) && !(Game_mode & GM_MULTI_COOP)) ? GAME_FOV_ANARCHY_MAX : 120;
+}
+
+int game_fov(void)
+{
+	return GameCfg.FOV > game_fov_max() ? game_fov_max() : GameCfg.FOV;
+}
+
+// Horizontal FOV (Graphics menu) -> zoom, the same math as the raytracer: vertical FOV from the
+// horizontal one and the screen's shape, zoom = tan(vertical / 2). 90 at 16:9 = stock 0x9000.
+static fix render_fov_zoom(void)
+{
+	float aspect = 16.0f / 9.0f, h, v;
+	if (grd_curscreen && grd_curscreen->sc_w > 0 && grd_curscreen->sc_h > 0)
+		aspect = (float)grd_curscreen->sc_w / (float)grd_curscreen->sc_h;
+	h = (float)game_fov() * 3.14159265f / 180.0f;
+	v = 2.0f * atanf(tanf(h * 0.5f) / aspect);
+	return fl2f(tanf(v * 0.5f));
+}
 
 #ifndef NDEBUG
 ubyte object_rendered[MAX_OBJECTS];
@@ -208,6 +243,11 @@ void render_face(int segnum, int sidenum, int nv, int *vp, int tmap1, int tmap2,
 	g3s_lrgb		dyn_light[8];
 	int			i;
 	const g3s_point		*pointlist[8];
+#ifdef OGL
+	int fx_ppl = ogl_fx_ppl_active(); // dynamic light added per pixel instead (ogl_fx)
+#else
+	int fx_ppl = 0;
+#endif
 
 	Assert(nv <= 8);
 
@@ -240,6 +280,21 @@ void render_face(int segnum, int sidenum, int nv, int *vp, int tmap1, int tmap2,
 	}
 
 #ifdef OGL
+	// "empty" is an invisible overlay (levels like Wrath use it). Draw those faces as plain walls: through the
+	// two-texture path they came out darker than the same wall next to them (RETHINK 2026-12-06).
+	if (tmap2) {
+		static signed char overlay_empty[MAX_TEXTURES]; // 0 = not checked, 1 = empty, -1 = a real overlay
+		int t2 = tmap2 & 0x3FFF;
+		if (t2 < MAX_TEXTURES) {
+			if (!overlay_empty[t2]) {
+				const char *name = piggy_game_bitmap_name(&GameBitmaps[Textures[t2].index]);
+				overlay_empty[t2] = (name && !d_stricmp(name, "empty")) ? 1 : -1;
+			}
+			if (overlay_empty[t2] > 0)
+				tmap2 = 0;
+		}
+	}
+
 	if (GameArg.DbgAltTexMerge){
 		PIGGY_PAGE_IN(Textures[tmap1]);
 		bm = &GameBitmaps[Textures[tmap1].index];
@@ -276,7 +331,8 @@ void render_face(int segnum, int sidenum, int nv, int *vp, int tmap1, int tmap2,
 		if (Control_center_destroyed || Seismic_tremor_magnitude)	//make lights flash
 			uvl_copy[i].l = fixmul(flash_scale,uvl_copy[i].l);
 		//add in dynamic light (from explosions, etc.)
-		uvl_copy[i].l += (Dynamic_light[vp[i]].r+Dynamic_light[vp[i]].g+Dynamic_light[vp[i]].b)/3;
+		if (!fx_ppl)
+			uvl_copy[i].l += (Dynamic_light[vp[i]].r+Dynamic_light[vp[i]].g+Dynamic_light[vp[i]].b)/3;
 		//saturate at max value
 		if (uvl_copy[i].l > MAX_LIGHT)
 			uvl_copy[i].l = MAX_LIGHT;
@@ -298,9 +354,12 @@ void render_face(int segnum, int sidenum, int nv, int *vp, int tmap1, int tmap2,
 		}
 
 		// add light color
-		dyn_light[i].r += Dynamic_light[vp[i]].r;
-		dyn_light[i].g += Dynamic_light[vp[i]].g;
-		dyn_light[i].b += Dynamic_light[vp[i]].b;
+		if (!fx_ppl)
+		{
+			dyn_light[i].r += Dynamic_light[vp[i]].r;
+			dyn_light[i].g += Dynamic_light[vp[i]].g;
+			dyn_light[i].b += Dynamic_light[vp[i]].b;
+		}
 		// saturate at max value
 		if (dyn_light[i].r > MAX_LIGHT)
 			dyn_light[i].r = MAX_LIGHT;
@@ -319,6 +378,49 @@ void render_face(int segnum, int sidenum, int nv, int *vp, int tmap1, int tmap2,
 	if ( PlayerCfg.AlphaEffects && ( TmapInfo[tmap1].eclip_num == ECLIP_NUM_FUELCEN || TmapInfo[tmap1].eclip_num == ECLIP_NUM_FORCE_FIELD ) ) // set nice transparency/blending for some special effects (if we do more, we should maybe use switch here)
 		gr_settransblend(GR_FADE_OFF, GR_BLEND_ADDITIVE_C);
 
+#ifdef OGL
+	if (fx_ppl)
+	{
+		// lit per pixel; light-casting textures (lamps) glow in HDR
+		fix glow = TmapInfo[tmap1].lighting;
+		if (tmap2 && TmapInfo[tmap2&0x3FFF].lighting > glow)
+			glow = TmapInfo[tmap2&0x3FFF].lighting;
+		ogl_fx_face_lit = 1;
+		ogl_fx_face_emissive = glow > 0 ? (f2fl(glow) * 2 > 1 ? 1 : f2fl(glow) * 2) : 0;
+		if ((TmapInfo[tmap1].flags & TMI_VOLATILE) || (tmap2 && (TmapInfo[tmap2&0x3FFF].flags & TMI_VOLATILE)))
+		{
+			ogl_fx_face_emissive *= GameArg.GfxLavaGlow / 100.0f; // lava: a softer glow (-lavaglow)
+			if (ogl_particles_enabled())
+			{
+				// Enhanced Explosions: the air above lava shimmers (HDR)
+				float hv[8 * 3];
+				for (i = 0; i < nv; i++)
+				{
+					hv[i * 3] = f2fl(pointlist[i]->p3_vec.x);
+					hv[i * 3 + 1] = f2fl(pointlist[i]->p3_vec.y);
+					hv[i * 3 + 2] = -f2fl(pointlist[i]->p3_vec.z);
+				}
+				ogl_fx_heat_face(nv, hv);
+				// and gives off a little smoke (from the pool at the bottom of a lava fall)
+				for (i = 0; i < nv; i++)
+				{
+					hv[i * 3] = f2fl(Vertices[vp[i]].x);
+					hv[i * 3 + 1] = f2fl(Vertices[vp[i]].y);
+					hv[i * 3 + 2] = f2fl(Vertices[vp[i]].z);
+				}
+				ogl_particles_lava_face(segnum * 6 + sidenum, nv, hv);
+			}
+		}
+		{
+			// overlay faces: the rock under a lamp/sign overlay is lit like a plain wall (oglprog.c tex2 shaders)
+			fix g1 = TmapInfo[tmap1].lighting;
+			ogl_fx_face_emissive_base = g1 > 0 ? (f2fl(g1) * 2 > 1 ? 1 : f2fl(g1) * 2) : 0;
+			if (TmapInfo[tmap1].flags & TMI_VOLATILE)
+				ogl_fx_face_emissive_base *= GameArg.GfxLavaGlow / 100.0f;
+		}
+	}
+#endif
+
 #ifdef EDITOR
 	if ((Render_only_bottom) && (sidenum == WBOTTOM))
 		g3_draw_tmap(nv,pointlist,uvl_copy,dyn_light,&GameBitmaps[Textures[Bottom_bitmap_num].index]);
@@ -332,6 +434,10 @@ void render_face(int segnum, int sidenum, int nv, int *vp, int tmap1, int tmap2,
 #endif
 			g3_draw_tmap(nv,pointlist,uvl_copy,dyn_light,bm);
 
+#ifdef OGL
+	ogl_fx_face_lit = 0;
+	ogl_fx_face_emissive = 0;
+#endif
 	gr_settransblend(GR_FADE_OFF, GR_BLEND_NORMAL); // revert any transparency/blending setting back to normal
 
 #ifndef NDEBUG
@@ -1604,13 +1710,16 @@ fix Zoom_factor=F1_0;
 void render_frame(fix eye_offset, int window_num)
 {
 	int start_seg_num;
+	fix view_zoom = Render_zoom;
+	vms_matrix vr_view;
+	int use_vr_view = 0;
 
 	if (Endlevel_sequence) {
 		render_endlevel_frame(eye_offset);
 		return;
 	}
 
-	if ( Newdemo_state == ND_STATE_RECORDING && eye_offset >= 0 )	{
+	if ( Newdemo_state == ND_STATE_RECORDING && eye_offset >= 0 && !VR_eye_pass )	{
      
       if (RenderingType==0)
    		newdemo_record_start_frame(FrameTime );
@@ -1638,18 +1747,43 @@ void render_frame(fix eye_offset, int window_num)
 		Viewer_eye = Viewer->pos;
 	#endif
 
+	// VR eye: the ship's view (rear view included) with the head pose on top.
+	if (VR_eye_pass && window_num == 0) {
+		vms_matrix vr_base = Viewer->orient;
+		if (Rear_view && (Viewer==get_player_view_object())) {
+			vms_matrix headm;
+			vms_angvec back;
+			back.p = back.b = 0;
+			back.h = 0x7fff;
+			vm_angles_2_matrix(&headm,&back);
+			vm_matrix_x_matrix(&vr_base,&Viewer->orient,&headm);
+		}
+		vr_apply_eye(&vr_base, &Viewer->pos, &vr_view, &Viewer_eye);
+		use_vr_view = 1;
+	}
+
 	start_seg_num = find_point_seg(&Viewer_eye,Viewer->segnum);
 
 	if (start_seg_num==-1)
 		start_seg_num = Viewer->segnum;
 
-	if (Rear_view && (Viewer==get_player_view_object())) {
+	Render_zoom = render_fov_zoom();
+	view_zoom = Render_zoom;
+
+	// 3D cockpit: the world uses the same zoom as the original 2D cockpit
+	// (Render_zoom from the FOV slider, in the same top-2/3 window), so the
+	// slider gives an identical world view in both. The cockpit model keeps
+	// its own fixed FOV (gl_cockpit_fov) and does not change with the slider.
+
+	if (use_vr_view) {
+		g3_set_view_matrix(&Viewer_eye,&vr_view,view_zoom);
+	} else if (Rear_view && (Viewer==get_player_view_object())) {
 		vms_matrix headm,viewm;
 		Player_head_angles.p = Player_head_angles.b = 0;
 		Player_head_angles.h = 0x7fff;
 		vm_angles_2_matrix(&headm,&Player_head_angles);
 		vm_matrix_x_matrix(&viewm,&Viewer->orient,&headm);
-		g3_set_view_matrix(&Viewer_eye,&viewm,Render_zoom);
+		g3_set_view_matrix(&Viewer_eye,&viewm,view_zoom);
 	} else	{
 #ifdef JOHN_ZOOM
 		if (keyd_pressed[KEY_RSHIFT] )	{
@@ -1659,9 +1793,9 @@ void render_frame(fix eye_offset, int window_num)
 			Zoom_factor -= FrameTime*4;
 			if (Zoom_factor < F1_0 ) Zoom_factor = F1_0;
 		}
-		g3_set_view_matrix(&Viewer_eye,&Viewer->orient,fixdiv(Render_zoom,Zoom_factor));
+		g3_set_view_matrix(&Viewer_eye,&Viewer->orient,fixdiv(view_zoom,Zoom_factor));
 #else
-		g3_set_view_matrix(&Viewer_eye,&Viewer->orient,Render_zoom);
+		g3_set_view_matrix(&Viewer_eye,&Viewer->orient,view_zoom);
 #endif
 	}
 
@@ -1675,8 +1809,39 @@ void render_frame(fix eye_offset, int window_num)
 		gr_clear_canvas(Clear_window_color);
 	#endif
 
+#ifdef OGL
+	if (window_num == 0 && VR_eye_pass <= 1)
+		ogl_particles_update((double)GameTime64 / 65536.0); // Enhanced Explosions move on (once per frame)
+	ogl_fx_vr_eye = window_num == 0 ? VR_eye_pass : 0; // VR eyes: lighter HDR targets
+	ogl_fx_scene_begin(); // HDR target and per-pixel lights for this view (ogl_fx)
+#endif
 	render_mine(start_seg_num, eye_offset, window_num);
 
+#ifdef OGL
+	ogl_particles_draw(); // Enhanced Explosions: sparks, embers, smoke, heat shimmer
+#endif
+
+#ifdef OGL
+	// Shield bubbles on players (same effect as the raytracer), main view only.
+	if (window_num == 0)
+	{
+		// Once per frame: on the desktop view, or on the first VR eye (in VR
+		// the desktop view does not draw the world, so it never gets here).
+		if (VR_eye_pass <= 1)
+			shieldfx_frame();
+		ogl_draw_shield_bubbles();
+	}
+#endif
+
+	// 3D cockpit model, main view only. Not while dead: the camera has left
+	// the ship (death cam).
+	// Not while the headset flies a guided missile (VR_guided_view) either.
+	if (PlayerCfg.CurrentCockpitMode == CM_MODEL_3D && window_num == 0 && !Player_is_dead && !eye_offset && !VR_guided_view)
+		cockpit3d_draw();
+
+#ifdef OGL
+	ogl_fx_scene_end(); // tone curve + bloom onto the screen
+#endif
 	g3_end_frame();
 
    //RenderingType=0;

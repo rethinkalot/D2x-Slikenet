@@ -57,6 +57,25 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "ogl_init.h"
 void menu_frame_delay(void); // game.c
 void ogl_cache_polymodel_textures(int model_num); // ogl.c
+#ifdef OGL
+extern unsigned char *ogl_pal; // ogl.c: the palette 8-bit textures and flat colours are made with
+
+// 3D briefing robots: the briefing picture loads its own palette over gr_palette, so the robot is
+// built and drawn with the game palette instead, or its colours come out wrong (blue)
+static unsigned char *briefing_robot_palette(void)
+{
+	static unsigned char pal[256*3];
+	static int loaded;
+	if (!loaded)
+	{
+		PHYSFS_file *fp = PHYSFSX_openReadBuffered(DEFAULT_LEVEL_PALETTE);
+		loaded = fp && PHYSFS_read(fp, pal, sizeof(pal), 1) == 1 ? 1 : -1;
+		if (fp)
+			PHYSFS_close(fp);
+	}
+	return loaded == 1 ? pal : gr_palette;
+}
+#endif
 #endif
 
 extern unsigned RobSX,RobSY,RobDX,RobDY; // Robot movie coords
@@ -725,7 +744,9 @@ int briefing_process_char(briefing *br)
 					init_spinning_robot_d2(br);
 					br->robot_num = briefing_robot_for_movie(kludge);
 #ifdef OGL
+					ogl_pal = briefing_robot_palette();
 					ogl_cache_polymodel_textures(Robot_info[br->robot_num].model_num); // textures ready for the first frame
+					ogl_pal = gr_palette;
 #endif
 				}
 				else
@@ -1142,7 +1163,13 @@ void show_spinning_robot_frame(briefing *br, int robot_num)
 		curcanv_save = grd_curcanv;
 		grd_curcanv = br->robot_canv;
 		Assert(Robot_info[robot_num].model_num != -1);
+#ifdef OGL
+		ogl_pal = briefing_robot_palette();
+#endif
 		draw_model_picture(Robot_info[robot_num].model_num, &br->robot_angles);
+#ifdef OGL
+		ogl_pal = gr_palette;
+#endif
 		grd_curcanv = curcanv_save;
 	}
 
