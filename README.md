@@ -84,6 +84,10 @@ Demos were reworked: they are recorded and played at your own frame rate with th
 - **Fixes.** Afterburner states are recorded and replayed, and demo playback now plays the afterburner sound. The HUD no longer goes blank when fast-forwarding demos as an observer. Fast-forward and rewind steps scale with your FPS cap.
 - **Bomb Count In Demos**
 Prox bombs and smart mines picked up or dropped while another secondary is selected now show in playback, rewind included. Older demos still play.
+- **New Demo Player (Arne's dem2)**
+Effects and sound play back with the demo, and you can switch views, fly free, use a chase cam and see the ghost status bar. Your own demo binds work, and a demo holds at its end instead of closing.
+- **Pickup Lines Left Out Of Demos**
+New demos no longer save weapon pickup and weapon select messages, so another ship's view stops showing the recorder's pickups. Older demos still show them.
 
 ## HUD and options
 
@@ -134,6 +138,10 @@ Menu boxes, the main menu (menub.pcx) and the star backgrounds behind level mess
 Going more than two sizes above your monitor in the list, or past 1.5 times its width or height, asks "Are you sure?" first: on a 1920x1080 screen the next two sizes up are fine and the third one asks. It then gives you 15 seconds to pick Keep before it switches back on its own. If the game is closed on one anyway, the next start opens at 960x540 and asks whether to go back to it, so nobody gets stuck on a screen they can't see.
 - **Enhanced Explosions**
 Explosions now throw sparks, embers and smoke, missiles leave a thin smoke trail, afterburners leave exhaust and the air above lava shimmers with heat. It is your own Graphics menu setting (Enhanced Explosions, on by default), not a host option, so each player chooses for themselves. It needs the OpenGL renderer.
+- **Chase Camera Cheat**
+Type byebyemonkey in single player for a chase camera 15 units behind your ship. Rear view puts it in front looking back, and F3 still cycles cockpit, status bar and full screen HUD. It switches off while you are dead, in the end sequence and while recording a demo.
+- **Engine Glow**
+Ships show two red-orange glows at their thrusters, placed from the ship model. They brighten with speed and trail out behind the nozzle when seen from the side.
 
 ## OpenGL
 
@@ -162,6 +170,8 @@ Space ticks the boxes as before. Enter on a ticked box applies the window mode s
 The FOV slider (90-120) is client side. In single player and co-op it goes all the way to 120. In every other multiplayer mode it stops at 110, so nobody sees much wider than the rest. Opening the menu in a multiplayer game does not change your saved FOV, so your wider single-player setting comes back afterwards.
 - **Enhanced Lighting Off Keeps A Grey Light**
 With Enhanced Lighting Effects unticked, shots and explosions still light the walls with the game's own grey light, with just a faint tint of their colour: light blue lasers, orange-yellow vulcan, gauss and explosions, bluish spreadfire and homers, green smart missiles and a yellow flare. Bloom and the other extra effects are off. The host's Enhanced Lighting Effects switch is a permission: when the host turns it off, everyone gets this grey light, and when it is on, each player's own setting decides. Outside a netgame you keep your own setting.
+- **Bright Ships In Single Player**
+Your own ship is always drawn bright, as Bright Player Ships does in a netgame. You see it with the chase camera.
 
 ## DXA Graphics
 
@@ -170,6 +180,10 @@ XDHDTITLES.DXA has several new high-resolution title screens.
 
 - **XTEXTURESD2.DXA Without Old Menu Art**
 The old 8-bit menu, logo and menu box pictures are gone from XTEXTURESD2.DXA. They were covering the HD versions in XDHDTITLES.DXA, so the HD menus now show. Download the new XTEXTURESD2.DXA from the Models-n-Textures pack.
+- **Fresh Texture Packs**
+XTEXTURESD2 is rebuilt from the loose XTexturesD2 folder. XMODEL has darker engine fans, and the second pyro ship is now XGxMODEL.
+- **Muzzle Flash Fade**
+The red muzzle flash textures fade smoothly now instead of showing hard red blobs or a black outline over ships.
 
 ## BugFixes
 
@@ -269,6 +283,10 @@ The mouse is read the same way as in D2x-Redux, so aiming and turning feel exact
 Pressing Print Screen takes one screenshot, even when Windows (the Snipping Tool) swallows the key release, which used to make it repeat on and on.
 - **Glows And Sparks Not Cut By Doors**
 Hit glows and sparks near a door frame, grate or fan are no longer sliced off with a straight edge, and shots in front of a door are no longer painted over by it.
+- **Print Screen Takes A Screenshot Again**
+Print Screen is no longer ignored. It takes the game's own screenshot once per press, as it originally did.
+- **Sharper Ship Textures**
+Ship models now get the same anisotropic filtering as everything else, so they stay sharp at an angle.
 
 ## For testers
 
