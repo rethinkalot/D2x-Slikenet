@@ -624,7 +624,7 @@ fix fuelcen_give_fuel(segment *segp, fix MaxAmountCanTake )
 		if (last_play_time + FUELCEN_SOUND_DELAY < GameTime64 || last_play_time > GameTime64)
 		{
 			last_play_time = GameTime64;
-			digi_play_sample( SOUND_REFUEL_STATION_GIVING_FUEL, F1_0/2 );
+			digi_play_sample_ship( SOUND_REFUEL_STATION_GIVING_FUEL, F1_0/2 );
 #ifdef NETWORK
 			if (Game_mode & GM_MULTI)
 				multi_send_play_sound(SOUND_REFUEL_STATION_GIVING_FUEL, F1_0/2);
@@ -679,7 +679,7 @@ fix repaircen_give_shields(segment *segp, fix MaxAmountCanTake )
 		if (last_play_time > GameTime64)
 			last_play_time = 0;
 		if (GameTime64 > last_play_time+FUELCEN_SOUND_DELAY) {
-			digi_play_sample( SOUND_REFUEL_STATION_GIVING_FUEL, F1_0/2 );
+			digi_play_sample_ship( SOUND_REFUEL_STATION_GIVING_FUEL, F1_0/2 );
 #ifdef NETWORK
 			if (Game_mode & GM_MULTI)
 				multi_send_play_sound(SOUND_REFUEL_STATION_GIVING_FUEL, F1_0/2);

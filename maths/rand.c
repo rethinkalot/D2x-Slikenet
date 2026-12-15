@@ -34,4 +34,14 @@ void d_srand(unsigned int seed)
 	d_rand_seed = seed;
 }
 
+unsigned int d_rand_get_state(void)
+{
+	return d_rand_seed;
+}
+
+void d_rand_set_state(unsigned int state)
+{
+	d_rand_seed = state;
+}
+
 #endif

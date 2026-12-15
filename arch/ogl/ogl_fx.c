@@ -7,6 +7,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <math.h>
+#include "timer.h"
 #include "config.h" /* GameCfg.TexFilt; before console.h, whose CON_URGENT must win */
 #include "ogl_init.h"
 #include "ogl_fx.h"
@@ -557,16 +558,25 @@ static void fx_upload_all(void)
 
 void ogl_fx_lights_end(void)
 {
-	static int logged;
+	static fix64 logged_at;
+	fix64 now;
 	if (fx_depth > 0 && fx_ppl_on)
 		fx_upload_all();
-	if (GameArg.DbgGlDebug && fx_nlights && logged < 10)
+	/* -gldebug: what the per-pixel lighting gets, about once a second: every light (up to 12)
+	   with its distance from the eye, colour, reach and type */
+	now = timer_query();
+	if (GameArg.DbgGlDebug && (now - logged_at >= F1_0 || now < logged_at))
 	{
-		/* -gldebug: what the per-pixel lighting gets, for the first few views with lights */
-		logged++;
-		con_printf(CON_NORMAL, "OpenGL effects: %d light(s) in view%s; first at %.0f %.0f %.0f, range %.0f, colour %.2f %.2f %.2f, type %d\n",
-			fx_nlights, fx_depth > 0 && fx_ppl_on ? "" : " (not used: no scene or -noppl)",
-			fx_lp[0][0], fx_lp[0][1], fx_lp[0][2], fx_lp[0][3], fx_lc[0][0], fx_lc[0][1], fx_lc[0][2], (int)fx_lc[0][3]);
+		int i;
+		logged_at = now;
+		con_printf(CON_NORMAL, "OpenGL effects: %d light(s) in view%s\n",
+			fx_nlights, fx_depth > 0 && fx_ppl_on ? "" : " (not used: no scene or -noppl)");
+		for (i = 0; i < fx_nlights && i < 12; i++)
+		{
+			float dx = fx_lp[i][0] - f2fl(View_position.x), dy = fx_lp[i][1] - f2fl(View_position.y), dz = fx_lp[i][2] - f2fl(View_position.z);
+			con_printf(CON_NORMAL, "  light %d: %.0f away, colour %.2f %.2f %.2f, range %.0f, radius %.0f, type %d\n",
+				i, sqrtf(dx * dx + dy * dy + dz * dz), fx_lc[i][0], fx_lc[i][1], fx_lc[i][2], fx_lp[i][3], fx_ld[i][3], (int)(fx_lc[i][3] + 0.5f));
+		}
 	}
 }
 

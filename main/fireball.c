@@ -76,6 +76,10 @@ object *object_create_explosion_sub(object *objp, short segnum, vms_vector * pos
 	object *obj;
 	int obj_type = objp ? objp->type : OBJ_WALL;
 
+	// a dem2 observer's camera is not in Objects[], so a parent worked out from its address is a wild index
+	if (parent < -1 || parent > Highest_object_index)
+		parent = -1;
+
 	// workaround for missing type checks in original code
 	if (obj_type != OBJ_WEAPON && obj_type != OBJ_PLAYER)
 		objp = NULL;
@@ -98,11 +102,24 @@ object *object_create_explosion_sub(object *objp, short segnum, vms_vector * pos
 		if (vclip_type != VCLIP_PLAYER_APPEARANCE && vclip_type != VCLIP_MORPHING_ROBOT &&
 			vclip_type != VCLIP_POWERUP_DISAPPEARANCE && vclip_type != VCLIP_AFTERBURNER_BLOB &&
 			vclip_type != VCLIP_WATER_HIT && vclip_type != VCLIP_MONITOR_STATIC &&
-			(!Explosion_muzzle || Explosion_muzzle - 1 == VULCAN_ID || Explosion_muzzle - 1 == GAUSS_ID)) // a muzzle flash makes no sparks, except the Vulcan's and Gauss's
+			!Explosion_muzzle) // a muzzle flash makes no sparks
 		{
 			float p[3], tint[3];
 			p[0] = f2fl(position->x); p[1] = f2fl(position->y); p[2] = f2fl(position->z);
-			ogl_particles_explosion(p, f2fl(size), vclip_type == VCLIP_PLAYER_HIT ? OGL_PT_IMPACT : 0, explosion_spark_tint(obj, tint) ? tint : NULL);
+			float spark_size = f2fl(size);
+			// a shot's hit sparks are one size per weapon family, whatever its picture's size: all lasers the same,
+			// all plasmas the same, the spreadfire's a quarter bigger
+			switch (Explosion_weapon)
+			{
+				case LASER_ID_L1: case LASER_ID_L2: case LASER_ID_L3: case LASER_ID_L4: case LASER_ID_L5: case LASER_ID_L6:
+				case PLASMA_ID:
+					spark_size = 2.6f;
+					break;
+				case SPREADFIRE_ID:
+					spark_size = 3.25f;
+					break;
+			}
+			ogl_particles_explosion(p, spark_size, vclip_type == VCLIP_PLAYER_HIT ? OGL_PT_IMPACT : 0, explosion_spark_tint(obj, tint) ? tint : NULL);
 		}
 	}
 #endif
@@ -1641,20 +1658,6 @@ void drop_afterburner_blobs(object *obj, int count, fix size_scale, fix lifetime
 	if (count == 1)
 		vm_vec_avg(&pos_left, &pos_left, &pos_right);
 
-#ifdef OGL
-	if (obj->type == OBJ_PLAYER)
-	{
-		// Enhanced Explosions: a ship's afterburner leaves a trail of exhaust smoke
-		float p[3];
-		p[0] = f2fl(pos_left.x); p[1] = f2fl(pos_left.y); p[2] = f2fl(pos_left.z);
-		ogl_particles_trail(p, f2fl(size_scale));
-		if (count > 1)
-		{
-			p[0] = f2fl(pos_right.x); p[1] = f2fl(pos_right.y); p[2] = f2fl(pos_right.z);
-			ogl_particles_trail(p, f2fl(size_scale));
-		}
-	}
-#endif
 
 	segnum = find_point_seg(&pos_left, obj->segnum);
 	if (segnum != -1)

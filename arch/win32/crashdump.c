@@ -101,7 +101,31 @@ static void win32_abort_handler(int sig)
 	abort();
 }
 
+// The unhandled-exception filter is replaced by some libraries, and a game killed by a fast-fail never reaches it, so a
+// game could vanish with nothing in the gamelog. This sees fatal exceptions first, whoever handles them later.
+static LONG WINAPI win32_vectored_handler(EXCEPTION_POINTERS *ep)
+{
+	switch (ep->ExceptionRecord->ExceptionCode)
+	{
+		case EXCEPTION_ACCESS_VIOLATION: case EXCEPTION_ILLEGAL_INSTRUCTION: case EXCEPTION_IN_PAGE_ERROR:
+		case EXCEPTION_STACK_OVERFLOW: case EXCEPTION_INT_DIVIDE_BY_ZERO: case EXCEPTION_ARRAY_BOUNDS_EXCEEDED:
+		case 0xC0000374: /* heap corruption */ case 0xC0000409: /* stack buffer overrun / fast fail */
+			win32_log_crash(ep);
+			break;
+	}
+	return EXCEPTION_CONTINUE_SEARCH;
+}
+
+// A normal exit leaves this line; a game that dies without it was killed or crashed.
+static void win32_exit_logger(void)
+{
+	con_printf(CON_URGENT, "EXIT: the process is ending through exit()\n");
+	con_flush_log();
+}
+
 void win32_install_abort_logger(void)
 {
 	signal(SIGABRT, win32_abort_handler);
+	AddVectoredExceptionHandler(1, win32_vectored_handler);
+	atexit(win32_exit_logger);
 }

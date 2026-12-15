@@ -408,7 +408,7 @@ int do_powerup(object *obj)
 #ifdef NETWORK
 			multi_send_play_sound(Powerup_info[obj->id].hit_sound, F1_0);
 #endif
-			digi_play_sample( Powerup_info[obj->id].hit_sound, F1_0 );
+			digi_play_sample_ship( Powerup_info[obj->id].hit_sound, F1_0 );
 			Players[Player_num].flags |= PLAYER_FLAGS_BLUE_KEY;
 			powerup_basic(0, 0, 15, KEY_SCORE, "%s %s",TXT_BLUE,TXT_ACCESS_GRANTED);
 			if (Game_mode & GM_MULTI)
@@ -427,7 +427,7 @@ int do_powerup(object *obj)
 #ifdef NETWORK
 			multi_send_play_sound(Powerup_info[obj->id].hit_sound, F1_0);
 #endif
-			digi_play_sample( Powerup_info[obj->id].hit_sound, F1_0 );
+			digi_play_sample_ship( Powerup_info[obj->id].hit_sound, F1_0 );
 			Players[Player_num].flags |= PLAYER_FLAGS_RED_KEY;
 			powerup_basic(15, 0, 0, KEY_SCORE, "%s %s",TXT_RED,TXT_ACCESS_GRANTED);
 			if (Game_mode & GM_MULTI)
@@ -446,7 +446,7 @@ int do_powerup(object *obj)
 #ifdef NETWORK
 			multi_send_play_sound(Powerup_info[obj->id].hit_sound, F1_0);
 #endif
-			digi_play_sample( Powerup_info[obj->id].hit_sound, F1_0 );
+			digi_play_sample_ship( Powerup_info[obj->id].hit_sound, F1_0 );
 			Players[Player_num].flags |= PLAYER_FLAGS_GOLD_KEY;
 			powerup_basic(15, 15, 7, KEY_SCORE, "%s %s",TXT_YELLOW,TXT_ACCESS_GRANTED);
 			if (Game_mode & GM_MULTI)
@@ -693,7 +693,7 @@ int do_powerup(object *obj)
 #ifdef NETWORK
 				multi_send_play_sound(Powerup_info[obj->id].hit_sound, F1_0);
 #endif
-				digi_play_sample( Powerup_info[obj->id].hit_sound, F1_0 );
+				digi_play_sample_ship( Powerup_info[obj->id].hit_sound, F1_0 );
 				powerup_basic(15, 0, 15, 0, "AMMO RACK!");
 				used=1;
 				if (Game_mode & GM_MULTI)
@@ -712,7 +712,7 @@ int do_powerup(object *obj)
 #ifdef NETWORK
 				multi_send_play_sound(Powerup_info[obj->id].hit_sound, F1_0);
 #endif
-				digi_play_sample( Powerup_info[obj->id].hit_sound, F1_0 );
+				digi_play_sample_ship( Powerup_info[obj->id].hit_sound, F1_0 );
 				powerup_basic(15, 15, 15, 0, "AFTERBURNER!");
 				Players[Player_num].afterburner_charge = f1_0;
 				used=1;
@@ -734,7 +734,7 @@ int do_powerup(object *obj)
 #ifdef NETWORK
 				multi_send_play_sound(Powerup_info[obj->id].hit_sound, F1_0);
 #endif
-				digi_play_sample( Powerup_info[obj->id].hit_sound, F1_0 );
+				digi_play_sample_ship( Powerup_info[obj->id].hit_sound, F1_0 );
 				powerup_basic(15, 0, 15, 0, "HEADLIGHT BOOST! (Headlight is %s)",PlayerCfg.HeadlightActiveDefault?"ON":"OFF");
 				if (PlayerCfg.HeadlightActiveDefault)
 					Players[Player_num].flags |= PLAYER_FLAGS_HEADLIGHT_ON;
@@ -807,7 +807,7 @@ int do_powerup(object *obj)
 		if (Game_mode & GM_MULTI) // Added by Rob, take this out if it turns out to be not good for net games!
 			multi_send_play_sound(Powerup_info[id].hit_sound, F1_0);
 		#endif
-		digi_play_sample( Powerup_info[id].hit_sound, F1_0 );
+		digi_play_sample_ship( Powerup_info[id].hit_sound, F1_0 );
 		detect_escort_goal_accomplished(obj-Objects);
 	}
 

@@ -1177,7 +1177,7 @@ int state_restore_all(int in_game, int secret_restore, char *filename_override)
 	}
 
 	if ( Newdemo_state == ND_STATE_RECORDING )
-		newdemo_stop_recording(0);
+		newdemo_stop_recording(0, 1);
 
 	if ( Newdemo_state != ND_STATE_NORMAL )
 		return 0;

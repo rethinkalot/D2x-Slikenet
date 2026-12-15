@@ -8054,8 +8054,17 @@ int multi_change_weapon_info(void)
         changed = 1;
     }
 
-    if (!(Game_mode & GM_MULTI))
+    if (!(Game_mode & GM_MULTI)) {
+        // single player "Reduced Gauss Splash": the same Gauss the host option gives in a netgame
+        if (PlayerCfg.ReducedGaussSplash) {
+            for (int i = 0; i < NDL; i++)
+                Weapon_info[GAUSS_ID].strength[i] = i2f(12) + F0_5;
+            Weapon_info[GAUSS_ID].mass = F1_0 / 20;
+            Weapon_info[GAUSS_ID].damage_radius = 0;
+            changed = 1;
+        }
         return changed;
+    }
     // 12.5 a hit at every skill level, with or without splash (a splash hit does its damage in the blast, up to this at the centre)
     for (int i = 0; i < NDL; i++)
         Weapon_info[GAUSS_ID].strength[i] = i2f(12) + F0_5;

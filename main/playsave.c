@@ -156,6 +156,7 @@ int new_player_config()
 	PlayerCfg.AlphaEffects = 0;
 	PlayerCfg.ShieldEffects = 1;
 	memset(PlayerCfg.VRRecenterSettings, 255, sizeof(PlayerCfg.VRRecenterSettings));
+	kconfig_default_demo_controls();
 	PlayerCfg.DynLightColor = 0;
 	PlayerCfg.DisableCockpit = 0;  /* DisableCockpit */ 
 	PlayerCfg.StickyRearview = 0; /* StickyRearview */
@@ -207,6 +208,7 @@ int new_player_config()
 	PlayerCfg.ShowObsMessages = 1;
 	PlayerCfg.ClassicAutoselectWeapon = 0;
 	PlayerCfg.OriginalD1Weapons = 0;
+	PlayerCfg.ReducedGaussSplash = 0;
 
 	// Default taunt macros
 	#ifdef NETWORK
@@ -465,6 +467,17 @@ int read_player_d2x(char *filename)
 					for (k = 0; k < n && k < 3 * NUM_VR_RECENTER_BINDINGS; k++)
 						PlayerCfg.VRRecenterSettings[k / NUM_VR_RECENTER_BINDINGS][k % NUM_VR_RECENTER_BINDINGS] = (v[k] >= 0 && v[k] <= 255) ? (ubyte)v[k] : 255;
 				}
+				if(!strcmp(word,"DEMOCONTROLS"))
+				{
+					const char *c = line;
+					int k;
+					for (k = 0; k < NUM_OBSERVER_BINDING_TYPES * NUM_DEMO_CONTROLS * NUM_OBSERVER_BINDINGS_PER_ACTION && *c; k++)
+					{
+						int v = (int)strtol(c, (char **)&c, 10);
+						PlayerCfg.DemoControlSettings[k / (NUM_DEMO_CONTROLS * NUM_OBSERVER_BINDINGS_PER_ACTION)][k % (NUM_DEMO_CONTROLS * NUM_OBSERVER_BINDINGS_PER_ACTION)] = (v >= 0 && v <= 255) ? (ubyte)v : 255;
+						while (*c == ',' || *c == ' ') c++;
+					}
+				}
 				if(!strcmp(word,"MOUSETURNLIMITX"))
 					PlayerCfg.MouseTurnLimit[0] = atoi(line);
 				if(!strcmp(word,"MOUSETURNLIMITY"))
@@ -512,6 +525,8 @@ int read_player_d2x(char *filename)
 					PlayerCfg.ClassicAutoselectWeapon = atoi(line);
 				if(!strcmp(word,"ORIGINALD1WEAPONS"))
 					PlayerCfg.OriginalD1Weapons = atoi(line);
+				if(!strcmp(word,"REDUCEDGAUSSSPLASH"))
+					PlayerCfg.ReducedGaussSplash = atoi(line);
 
 				// Observer settings - migrate from old version
 				// If migrating from an older version, set all observer modes to the same value
@@ -778,6 +793,13 @@ int write_player_d2x(char *filename)
 			PlayerCfg.VRRecenterSettings[0][0], PlayerCfg.VRRecenterSettings[0][1],
 			PlayerCfg.VRRecenterSettings[1][0], PlayerCfg.VRRecenterSettings[1][1],
 			PlayerCfg.VRRecenterSettings[2][0], PlayerCfg.VRRecenterSettings[2][1]);
+		{
+			int k;
+			PHYSFSX_printf(fout,"democontrols=");
+			for (k = 0; k < NUM_OBSERVER_BINDING_TYPES * NUM_DEMO_CONTROLS * NUM_OBSERVER_BINDINGS_PER_ACTION; k++)
+				PHYSFSX_printf(fout,"%s%i",k ? "," : "",PlayerCfg.DemoControlSettings[k / (NUM_DEMO_CONTROLS * NUM_OBSERVER_BINDINGS_PER_ACTION)][k % (NUM_DEMO_CONTROLS * NUM_OBSERVER_BINDINGS_PER_ACTION)]);
+			PHYSFSX_printf(fout,"\n");
+		}
 		PHYSFSX_printf(fout,"mouseturnlimitx=%d\n",PlayerCfg.MouseTurnLimit[0]);
 		PHYSFSX_printf(fout,"mouseturnlimity=%d\n",PlayerCfg.MouseTurnLimit[1]);
 		PHYSFSX_printf(fout,"joyturnlimitx=%d\n",PlayerCfg.JoystickTurnLimit[0]);
@@ -799,6 +821,7 @@ int write_player_d2x(char *filename)
 		PHYSFSX_printf(fout,"showobsmessages=%i\n",PlayerCfg.ShowObsMessages);
 		PHYSFSX_printf(fout,"classicautoselectweapon=%i\n",PlayerCfg.ClassicAutoselectWeapon);
 		PHYSFSX_printf(fout,"originald1weapons=%i\n",PlayerCfg.OriginalD1Weapons);
+		PHYSFSX_printf(fout,"reducedgausssplash=%i\n",PlayerCfg.ReducedGaussSplash);
 		PHYSFSX_printf(fout,"[end]\n");
 		PHYSFSX_printf(fout, "[observer]\n");
 		PHYSFSX_printf(fout, "obssharesettings=%i\n", PlayerCfg.ObsShareSettings);

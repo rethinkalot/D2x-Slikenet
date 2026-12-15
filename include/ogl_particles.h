@@ -32,6 +32,9 @@ void ogl_particles_missile(int objnum, int signature, const float pos[3], float 
 void ogl_particles_lava_face(int id, int nv, const float *xyz);
 /* set by the game around an explosion that is a light or monitor shot out (collide.c) */
 extern int ogl_particles_quiet;
+/* a ship's engine glow, once per frame per ship while it is drawn: pos the engine in world units, size its radius,
+   level 0..1 how hard the ship is thrusting (0 draws nothing) */
+void ogl_particles_engine(const float pos[3], const float back[3], float size, float level);
 /* once per frame, before the views draw: game time in seconds (stops while paused) */
 void ogl_particles_update(double now);
 /* in the 3D view, after the world and its objects */

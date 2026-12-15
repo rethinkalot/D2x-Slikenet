@@ -362,7 +362,7 @@ if ((Escort_goal_index <= ESCORT_GOAL_RED_KEY) && (index >= 0)) {
 
 dega_ok: ;
 	if (detected && ok_for_buddy_to_talk()) {
-		digi_play_sample_once(SOUND_BUDDY_MET_GOAL, F1_0);
+		digi_play_sample_ship(SOUND_BUDDY_MET_GOAL, F1_0);
 		Escort_goal_index = -1;
 		Escort_goal_object = ESCORT_GOAL_UNSPECIFIED;
 		Escort_special_goal = -1;
@@ -1405,7 +1405,7 @@ int maybe_steal_flag_item(int player_num, int flagval)
 			Assert(powerup_index != -1);
 			Stolen_items[Stolen_item_index] = powerup_index;
 
-			digi_play_sample_once(SOUND_WEAPON_STOLEN, F1_0);
+			digi_play_sample_ship(SOUND_WEAPON_STOLEN, F1_0);
 			return 1;
 		}
 	}
@@ -1433,7 +1433,7 @@ int maybe_steal_secondary_weapon(int player_num, int weapon_num)
 				auto_select_weapon(1);
 
 			// -- compress_stolen_items();
-			digi_play_sample_once(SOUND_WEAPON_STOLEN, F1_0);
+			digi_play_sample_ship(SOUND_WEAPON_STOLEN, F1_0);
 			return 1;
 		}
 
@@ -1454,7 +1454,7 @@ int maybe_steal_primary_weapon(int player_num, int weapon_num)
 					}
 					thief_message("%s level decreased!", PRIMARY_WEAPON_NAMES(weapon_num));		//	Danger! Danger! Use of literal!  Danger!
 					Players[player_num].laser_level--;
-					digi_play_sample_once(SOUND_WEAPON_STOLEN, F1_0);
+					digi_play_sample_ship(SOUND_WEAPON_STOLEN, F1_0);
 					return 1;
 				}
 			} else if (Players[player_num].primary_weapon_flags & (1 << weapon_num)) {
@@ -1463,7 +1463,7 @@ int maybe_steal_primary_weapon(int player_num, int weapon_num)
 
 				thief_message("%s stolen!", PRIMARY_WEAPON_NAMES(weapon_num));		//	Danger! Danger! Use of literal!  Danger!
 				auto_select_weapon(0);
-				digi_play_sample_once(SOUND_WEAPON_STOLEN, F1_0);
+				digi_play_sample_ship(SOUND_WEAPON_STOLEN, F1_0);
 				return 1;
 			}
 		}

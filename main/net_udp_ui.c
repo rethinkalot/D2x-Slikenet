@@ -230,8 +230,11 @@ rebuild:
 	opt_respawnconcs = opt;
 	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Respawn Concussions"; m[opt].value = Netgame.RespawnConcs; opt++;
 
-	opt_born_with_burner = opt;
-	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Spawn with Burner"; m[opt].value = Netgame.BornWithBurner; opt++;
+	// shown only while Afterburners are ticked in "Set Objects allowed..."
+	if (Netgame.AllowedItems & NETFLAG_DOAFTERBURNER) {
+		opt_born_with_burner = opt;
+		m[opt].type = NM_TYPE_CHECK; m[opt].text = "Spawn with Burner"; m[opt].value = Netgame.BornWithBurner; opt++;
+	}
 
 	// only matters once Extra Secondaries is x2 or more: those copies are what floods the level with proximity packs
 	if (Netgame.SecondaryDupFactor >= 2) {
@@ -258,21 +261,26 @@ rebuild:
 
 	m[opt].type = NM_TYPE_TEXT; m[opt].text = ""; opt++;
 
-	m[opt].type = NM_TYPE_TEXT; m[opt].text = "Gauss Ammo Style"; opt++;
-	opt_gauss_duplicating = opt;
-	m[opt].type = NM_TYPE_RADIO; m[opt].text = "Original (Duplicating)"; m[opt].value = Netgame.GaussAmmoStyle == GAUSS_STYLE_DUPLICATING; m[opt].group = 1; opt++;
-	opt_gauss_depleting = opt;
-	m[opt].type = NM_TYPE_RADIO; m[opt].text = "Depleting (D1)"; m[opt].value = Netgame.GaussAmmoStyle == GAUSS_STYLE_DEPLETING; m[opt].group = 1; opt++;
-	opt_gauss_steady_recharge = opt;
-	m[opt].type = NM_TYPE_RADIO; m[opt].text = "Dropping Picked Up"; m[opt].value = Netgame.GaussAmmoStyle == GAUSS_STYLE_STEADY_RECHARGING; m[opt].group = 1; opt++;
-	opt_gauss_steady_respawn = opt;
-	m[opt].type = NM_TYPE_RADIO; m[opt].text = "Respawning"; m[opt].value = Netgame.GaussAmmoStyle == GAUSS_STYLE_STEADY_RESPAWNING; m[opt].group = 1; opt++;
+	// the Gauss options show only while the Gauss cannon is allowed, Low Vulcan Ammo only while the Vulcan is
+	if (Netgame.AllowedItems & NETFLAG_DOGAUSS) {
+		m[opt].type = NM_TYPE_TEXT; m[opt].text = "Gauss Ammo Style"; opt++;
+		opt_gauss_duplicating = opt;
+		m[opt].type = NM_TYPE_RADIO; m[opt].text = "Original (Duplicating)"; m[opt].value = Netgame.GaussAmmoStyle == GAUSS_STYLE_DUPLICATING; m[opt].group = 1; opt++;
+		opt_gauss_depleting = opt;
+		m[opt].type = NM_TYPE_RADIO; m[opt].text = "Depleting (D1)"; m[opt].value = Netgame.GaussAmmoStyle == GAUSS_STYLE_DEPLETING; m[opt].group = 1; opt++;
+		opt_gauss_steady_recharge = opt;
+		m[opt].type = NM_TYPE_RADIO; m[opt].text = "Dropping Picked Up"; m[opt].value = Netgame.GaussAmmoStyle == GAUSS_STYLE_STEADY_RECHARGING; m[opt].group = 1; opt++;
+		opt_gauss_steady_respawn = opt;
+		m[opt].type = NM_TYPE_RADIO; m[opt].text = "Respawning"; m[opt].value = Netgame.GaussAmmoStyle == GAUSS_STYLE_STEADY_RESPAWNING; m[opt].group = 1; opt++;
 
-	opt_low_vulcan = opt;
-	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Low Vulcan Ammo"; m[opt].value = Netgame.LowVulcan; opt++;
+		opt_disable_gauss_splash=opt;
+		m[opt].type = NM_TYPE_CHECK; m[opt].text = "Reduced Gauss Splash"; m[opt].value = Netgame.DisableGaussSplash; opt++;
+	}
 
-	opt_disable_gauss_splash=opt;
-	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Reduced Gauss Splash"; m[opt].value = Netgame.DisableGaussSplash; opt++;
+	if (Netgame.AllowedItems & NETFLAG_DOVULCAN) {
+		opt_low_vulcan = opt;
+		m[opt].type = NM_TYPE_CHECK; m[opt].text = "Low Vulcan Ammo"; m[opt].value = Netgame.LowVulcan; opt++;
+	}
 
 	opt_original_d1_weapons = opt;
 	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Original D1 Weapons"; m[opt].value = Netgame.OriginalD1Weapons; opt++;
@@ -291,9 +299,6 @@ rebuild:
 	opt_blackwhite = opt;
 	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Alternate Colors (Ships 6 and 7)"; m[opt].value = Netgame.BlackAndWhitePyros; opt++;
 
-	opt_allow_marker_view = opt;
-	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Allow Marker View"; m[opt].value = Netgame.Allow_marker_view; opt++;
-
 	m[opt].type = NM_TYPE_TEXT; m[opt].text = ""; opt++;
 
 	// coop always shows the other players on the automap, so the box is left out there
@@ -304,6 +309,9 @@ rebuild:
 		opt_show_names=opt;
 		m[opt].type = NM_TYPE_CHECK; m[opt].text = "Show enemy names on HUD"; m[opt].value=Netgame.ShowEnemyNames; opt++;
 	}
+
+	opt_allow_marker_view = opt;
+	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Allow Marker View"; m[opt].value = Netgame.Allow_marker_view; opt++;
 
 	if (net_udp_is_coop() || net_udp_is_team()) {
 		opt_ffire=opt;

@@ -763,7 +763,7 @@ int demo_menu_handler( listbox *lb, d_event *event, void *userdata )
 int select_demo(void)
 {
 	char **list;
-	static const char *const types[] = { DEMO_EXT, NULL };
+	static const char *const types[] = { DEMO_EXT, ".dem2", NULL };
 	int NumItems;
 
 	list = PHYSFSX_findFiles(DEMO_DIR, types);
@@ -1708,7 +1708,7 @@ void change_res()
 //	scheme), then Joystick (if enabled).
 void input_config_sensitivity()
 {
-	newmenu_item m[64];
+	newmenu_item m[65];
 	int i, nitems = 0;
 	int keysens = -1, joysens = -1, joydead = -1, joyunder = -1;
 	int mousesens = -1, mouseoverrun = -1, mousefsdead = -1;
@@ -3002,7 +3002,7 @@ struct misc_menu_data {
 
 void do_misc_menu()
 {
-	newmenu_item m[47];
+	newmenu_item m[48];
 	int i = 0;
 	struct misc_menu_data misc_menu_data;
 
@@ -3077,67 +3077,68 @@ void do_misc_menu()
 		ADD_CHECK(32, "Shield Warnings",PlayerCfg.ShieldWarnings);
 		ADD_CHECK(33, "No Player Chat Sound",PlayerCfg.NoChatSound);
 		ADD_CHECK(34, "Show Observer Messages",PlayerCfg.ShowObsMessages);
-
-		m[35].type = NM_TYPE_TEXT;
-		m[35].text = "";
+		ADD_CHECK(35, "Reduced Gauss Splash (SP)", PlayerCfg.ReducedGaussSplash);
 
 		m[36].type = NM_TYPE_TEXT;
-		m[36].text = "My Ship Colors:";
+		m[36].text = "";
+
+		m[37].type = NM_TYPE_TEXT;
+		m[37].text = "My Ship Colors:";
 
 		print_ship_color(misc_menu_data.preferred_color, SDL_arraysize(misc_menu_data.preferred_color),
 			PlayerCfg.ShipColor);
-		m[37].type = NM_TYPE_SLIDER;
-		m[37].value = PlayerCfg.ShipColor;
-		m[37].text = misc_menu_data.preferred_color;
-		m[37].min_value = 0;
-		m[37].max_value = 8;
-
-		print_missile_color(misc_menu_data.missile_color, SDL_arraysize(misc_menu_data.missile_color),
-			PlayerCfg.MissileColor);
 		m[38].type = NM_TYPE_SLIDER;
-		m[38].value = PlayerCfg.MissileColor;
-		m[38].text = misc_menu_data.missile_color;
+		m[38].value = PlayerCfg.ShipColor;
+		m[38].text = misc_menu_data.preferred_color;
 		m[38].min_value = 0;
 		m[38].max_value = 8;
 
-		ADD_CHECK(39, "Show Custom Ship Colors", PlayerCfg.ShowCustomColors);
+		print_missile_color(misc_menu_data.missile_color, SDL_arraysize(misc_menu_data.missile_color),
+			PlayerCfg.MissileColor);
+		m[39].type = NM_TYPE_SLIDER;
+		m[39].value = PlayerCfg.MissileColor;
+		m[39].text = misc_menu_data.missile_color;
+		m[39].min_value = 0;
+		m[39].max_value = 8;
 
-		m[40].type = NM_TYPE_TEXT;
-		m[40].text = "";
+		ADD_CHECK(40, "Show Custom Ship Colors", PlayerCfg.ShowCustomColors);
 
 		m[41].type = NM_TYPE_TEXT;
-		m[41].text = "Team Colors:";
+		m[41].text = "";
+
+		m[42].type = NM_TYPE_TEXT;
+		m[42].text = "Team Colors:";
 
 		print_my_team_color(misc_menu_data.my_team_color, SDL_arraysize(misc_menu_data.my_team_color),
 			PlayerCfg.MyTeamColor);
-		m[42].type = NM_TYPE_SLIDER;
-		m[42].value = PlayerCfg.MyTeamColor;
-		m[42].text = misc_menu_data.my_team_color;
-		m[42].min_value = 0;
-		m[42].max_value = 8;
-
-		print_other_team_color(misc_menu_data.other_team_color, SDL_arraysize(misc_menu_data.other_team_color),
-			PlayerCfg.OtherTeamColor);
 		m[43].type = NM_TYPE_SLIDER;
-		m[43].value = PlayerCfg.OtherTeamColor;
-		m[43].text = misc_menu_data.other_team_color;
+		m[43].value = PlayerCfg.MyTeamColor;
+		m[43].text = misc_menu_data.my_team_color;
 		m[43].min_value = 0;
 		m[43].max_value = 8;
 
+		print_other_team_color(misc_menu_data.other_team_color, SDL_arraysize(misc_menu_data.other_team_color),
+			PlayerCfg.OtherTeamColor);
+		m[44].type = NM_TYPE_SLIDER;
+		m[44].value = PlayerCfg.OtherTeamColor;
+		m[44].text = misc_menu_data.other_team_color;
+		m[44].min_value = 0;
+		m[44].max_value = 8;
+
 		if (PlayerCfg.MyTeamColor == 8 && PlayerCfg.OtherTeamColor == 8) {
 			// If we're not setting explicit team colors, we don't override what the game host picked
-			m[44].type = NM_TYPE_TEXT;
-			m[44].text = "Ignore Per-Game Team Colors (N/A)";
+			m[45].type = NM_TYPE_TEXT;
+			m[45].text = "Ignore Per-Game Team Colors (N/A)";
 		} else {
-			m[44].type = NM_TYPE_CHECK;
-			m[44].text = "Ignore Per-Game Team Colors";
+			m[45].type = NM_TYPE_CHECK;
+			m[45].text = "Ignore Per-Game Team Colors";
 		}
-		m[44].value = PlayerCfg.PreferMyTeamColors;
+		m[45].value = PlayerCfg.PreferMyTeamColors;
 
-		m[45].type = NM_TYPE_TEXT;
-		m[45].text = "";
+		m[46].type = NM_TYPE_TEXT;
+		m[46].text = "";
 
-		ADD_CHECK(46, "Original D1 Weapons (SP)", PlayerCfg.OriginalD1Weapons);
+		ADD_CHECK(47, "Original D1 Weapons (SP)", PlayerCfg.OriginalD1Weapons);
 
 		i = newmenu_do1(NULL, "Misc Options", SDL_arraysize(m), m, menu_misc_options_handler, &misc_menu_data, i);
 
@@ -3176,9 +3177,10 @@ void do_misc_menu()
 		PlayerCfg.ShieldWarnings = m[32].value;
 		PlayerCfg.NoChatSound = m[33].value;
 		PlayerCfg.ShowObsMessages = m[34].value;
-		PlayerCfg.ShowCustomColors = m[39].value;
-		PlayerCfg.PreferMyTeamColors = (PlayerCfg.MyTeamColor == 8 && PlayerCfg.OtherTeamColor == 8) ? 0 : m[44].value;
-		PlayerCfg.OriginalD1Weapons = m[46].value;
+		PlayerCfg.ReducedGaussSplash = m[35].value;
+		PlayerCfg.ShowCustomColors = m[40].value;
+		PlayerCfg.PreferMyTeamColors = (PlayerCfg.MyTeamColor == 8 && PlayerCfg.OtherTeamColor == 8) ? 0 : m[45].value;
+		PlayerCfg.OriginalD1Weapons = m[47].value;
 
 	} while( i>-1 );
 
@@ -3197,30 +3199,30 @@ int menu_misc_options_handler(newmenu* menu, d_event* event, void* userdata)
 	struct misc_menu_data* menu_data = (struct misc_menu_data*)userdata;
 	
 	if (event->type == EVENT_NEWMENU_CHANGED) {
-		if (citem == 37) {
+		if (citem == 38) {
 			PlayerCfg.ShipColor = menus[citem].value;
 			print_ship_color(menu_data->preferred_color, SDL_arraysize(menu_data->preferred_color),
 				PlayerCfg.ShipColor);
-		} else if (citem == 38) {
+		} else if (citem == 39) {
 			PlayerCfg.MissileColor = menus[citem].value;
 			print_missile_color(menu_data->missile_color, SDL_arraysize(menu_data->missile_color),
 				PlayerCfg.MissileColor);
-		} else if (citem == 42) {
+		} else if (citem == 43) {
 			PlayerCfg.MyTeamColor = menus[citem].value;
 			print_my_team_color(menu_data->my_team_color, SDL_arraysize(menu_data->my_team_color),
 				PlayerCfg.MyTeamColor);
-		} else if (citem == 43) {
+		} else if (citem == 44) {
 			PlayerCfg.OtherTeamColor = menus[citem].value;
 			print_other_team_color(menu_data->other_team_color, SDL_arraysize(menu_data->other_team_color),
 				PlayerCfg.OtherTeamColor);
 		}
 
 		if (PlayerCfg.MyTeamColor == 8 && PlayerCfg.OtherTeamColor == 8) {
-			menus[44].type = NM_TYPE_TEXT;
-			menus[44].text = "Ignore Per-Game Team Colors (N/A)";
+			menus[45].type = NM_TYPE_TEXT;
+			menus[45].text = "Ignore Per-Game Team Colors (N/A)";
 		} else {
-			menus[44].type = NM_TYPE_CHECK;
-			menus[44].text = "Ignore Per-Game Team Colors";
+			menus[45].type = NM_TYPE_CHECK;
+			menus[45].text = "Ignore Per-Game Team Colors";
 		}
 	}
 

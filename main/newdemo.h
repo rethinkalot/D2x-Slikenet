@@ -52,6 +52,9 @@ extern int Newdemo_show_percentage;
 // recorded FrameTime values. Purely informational: playback speed is
 // wall-clock based and independent of it. 0 means unknown / not playing back.
 extern int Newdemo_recorded_fps;
+extern int Newdemo_skip_secs; // how far the next demo skip jumps (set by the demo keys: 5 s arrows, 30 s PgUp/PgDn)
+extern int Newdemo_is_obs_demo; // the demo being played is an observer demo (its file name has _OBS)
+int newdemo_is_dem2_playback(void); // a dem2 plays back recorded state: the game's own death sequence must not run on top of it
 
 //Does demo start automatically?
 extern int Auto_demo;
@@ -63,6 +66,7 @@ extern void newdemo_record_start_demo();
 extern void newdemo_record_start_frame(fix frame_time );
 extern void newdemo_record_render_object(object * obj);
 extern void newdemo_record_viewer_object(object * obj);
+extern int newdemo_record_sound_at(int soundno, short segnum, vms_vector *pos, fix max_volume, fix max_distance); // 1 = recorded (dem2); 0 = use the 3d record
 extern void newdemo_record_sound_3d( int soundno, int angle, int volume );
 extern void newdemo_record_sound_3d_once( int soundno, int angle, int volume );
 extern void newdemo_record_sound_once( int soundno );
@@ -121,11 +125,15 @@ extern void newdemo_goto_beginning();
 extern void newdemo_start_playback( char * filename );
 extern void newdemo_stop_playback();
 extern void newdemo_start_recording(int is_autorecord);
-extern void newdemo_stop_recording(int is_manual);
+extern void newdemo_start_recording_v2(int is_autorecord);
+extern void newdemo_stop_recording(int is_manual, bool show_filename_ui);
+extern int newdemo_prompt_filename(char *filename_buffer, unsigned int filename_buffer_length);
+extern void newdemo_get_default_filename(char *filename_buffer, unsigned int filename_buffer_length);
 
 extern int newdemo_swap_endian(char *filename);
 
 extern int newdemo_get_percent_done();
+extern int newdemo_get_recorded_fps(char *filename);
 
 extern void newdemo_record_link_sound_to_object3( int soundno, short objnum, fix max_volume, fix  max_distance, int loop_start, int loop_end );
 extern int newdemo_find_object( int signature );

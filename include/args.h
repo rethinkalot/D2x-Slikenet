@@ -103,6 +103,7 @@ typedef struct Arg
 	int GfxNoPpl;
 	int GfxNoBlastSmoke; // -noblastsmoke: no smoke from explosions (missile trails, afterburner trails and lava haze stay)
 	int GfxBloom;
+	int GfxBountyGlow; // -bountyglow <pct>: strength of the red bubble around the bounty target (always on in bounty mode)
 	int GfxNoBump;
 	int GfxNoFxaa;
 	int GfxNoLinear;

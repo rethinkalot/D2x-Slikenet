@@ -152,11 +152,26 @@ int explosion_spark_tint(const object *obj, float tint[3])
 		weapon_fx_poll();
 	w = &Weapon_fx[WFX_HIT_BASE + src];
 	if (!w->set || !w->has_color || (w->color[0] == Weapon_fx[WFX_EXPLOSIONS].color[0] && w->color[1] == Weapon_fx[WFX_EXPLOSIONS].color[1] && w->color[2] == Weapon_fx[WFX_EXPLOSIONS].color[2]))
-		return 0;
+	{
+		// no colour of its own for the hit: the sparks take the weapon's own colour (its shot light colour) instead
+		w = &Weapon_fx[src];
+		if (src == LASER_ID_L1)
+		{
+			// laser 1 has no colour in the table: red sparks only, its hit explosion keeps its look
+			tint[0] = 1.0f; tint[1] = 0.27f; tint[2] = 0.24f;
+			return 1;
+		}
+		if (!w->set || !w->has_color)
+			return 0;
+	}
 	mx = w->color[0] > w->color[1] ? (w->color[0] > w->color[2] ? w->color[0] : w->color[2]) : (w->color[1] > w->color[2] ? w->color[1] : w->color[2]);
 	if (mx <= 0.0f)
 		return 0;
 	tint[0] = w->color[0] / mx; tint[1] = w->color[1] / mx; tint[2] = w->color[2] / mx;
+	if (src == SPREADFIRE_ID) // its hit has hardly any picture: the sparks are brighter to carry it
+	{
+		tint[0] *= 1.6f; tint[1] *= 1.6f; tint[2] *= 1.6f;
+	}
 	return 1;
 }
 
@@ -181,7 +196,7 @@ void explosion_note_source(int objnum)
 // Hit explosions take the colour of the weapon that made them (RETHINK's picks); every other value
 // follows the "explosions" line. Laser 1 keeps the plain explosion. Vulcan and Gauss keep it too, with more white.
 static const struct { int id; int r, g, b; float white, light, scale; } Weapon_fx_hit_defaults[] = { // light 0 = as the "explosions" line, scale = size of the picture, percent
-	{ SPREADFIRE_ID, 70,  90, 255, 25, 110, 100 },  // blue, as it used to be
+	{ SPREADFIRE_ID, 70,  90, 255, 25, 110, 170 },  // blue, as it used to be; its hit picture is tiny, so it is drawn 70% bigger
 	{ LASER_ID_L2, 210, 160, 255, 20, 0, 100 },  // light purple
 	{ LASER_ID_L3, 200, 225, 255, 20, 0, 100 },  // light white-blue
 	{ LASER_ID_L4,  90, 255, 110, 20, 0, 100 },  // green, like the light on the floor
@@ -209,10 +224,14 @@ static const struct { int id; float core, white, vivid; } Weapon_fx_on_defaults[
 	{ LASER_ID_L1, 154, 28, 0 }, { LASER_ID_L2, 154, 35, 0 }, { LASER_ID_L3, 320, 90, 70 }, { LASER_ID_L4, 154, 32, 0 },
 };
 
+// Measured with -gldebug (2026-12-14): with the same percentages D2's flare and explosions come out as bright as D1's,
+// so no boost is needed. Kept as one number in case another D2 light turns out dimmer.
+#define D2_LIGHT_BOOST 1.0f
+
 static const struct { const char *name; int id; int r, g, b; float light, radius, glow, core, white, vivid; } Weapon_fx_defaults[] = {
 	// RETHINK's stock values (2026-12-03): homing light blue, explosions dark orange
 	// name                   id                         colour        light rad  glow  core white
-	{ "flare",               FLARE_ID,                    255, 249, 240,    100,  120,    50,   25,  30 }, // warm white (was a strong yellow), reaching wider
+	{ "flare",               FLARE_ID,                    255, 214, 150,    100,  120,    50,   25,  30 }, // warm: D2 (2026-12-14) a warmer orange-white than D1's 255 249 240, which read grey on the floor
 	{ "laser1",              LASER_ID_L1,                  -1,   0,   0,     40,  120,    17,  275,  45,  60 }, // lights off: more core, whiter, vivid; the on values are pinned below
 	{ "laser2",              LASER_ID_L2,                  -1,   0,   0,     40,  70,    17,  275,  57,  60 },
 	{ "laser3",              LASER_ID_L3,                  -1,   0,   0,     40,  70,    17,  300,  85, 140 }, // vivid: stock flat bolt washed out to white
@@ -224,21 +243,21 @@ static const struct { const char *name; int id; int r, g, b; float light, radius
 	{ "concussion",          CONCUSSION_ID,                -1,   0,   0,     60,  80,    10,  100,  60 },
 	{ "homing",              HOMING_ID,                   120, 200, 255,     60,  70,    20,   40,  60 },
 	{ "smart",               SMART_ID,                    130, 255,  12,     40,  80,    10,  100,  60 },
-	{ "smartblob",           PLAYER_SMART_HOMING_ID,       -1,   0,   0,     50,  70,    10,   20,  20 },
+	{ "smartblob",           PLAYER_SMART_HOMING_ID,       -1,   0,   0,     100,  70,    10,   20,  20 },
 	{ "mega",                MEGA_ID,                      -1,   0,   0,     20,  100,    15,  100,  35 },
 	{ "proximity",           PROXIMITY_ID,                255,  71,  76,     30,  80,    40,   30,  35 },
-	{ "laser5",              LASER_ID_L5,                  -1,   0,   0,   100,  35,    80,  100,  35 },
-	{ "laser6",              LASER_ID_L6,                  21,  21,  21,    60,  60,    40,   20,  15 },
-	{ "gauss",               GAUSS_ID,                    255, 179,   6,   125,  80,   100,   80,  20 },
-	{ "helix",               HELIX_ID,                     -1,   0,   0,   100,  25,    30,   60,  35 },
-	{ "phoenix",             PHOENIX_ID,                   -1,   0,   0,    40,  30,    30,   50,  35 },
-	{ "omega",               OMEGA_ID,                     -1,   0,   0,    40,  40,    20,   20,  10 },
-	{ "mercury",             MERCURY_ID,                   -1,   0,   0,    40,  10,    20,   50,  35 },
-	{ "flash",               FLASH_ID,                     -1,   0,   0,    50,  40,    10,   20,  10 },
-	{ "guided",              GUIDEDMISS_ID,                -1,   0,   0,    40,  40,    10,  100,  30 },
-	{ "smartmine",           SUPERPROX_ID,                 -1,   0,   0,    30,  45,    25,  100,  35 },
-	{ "earthshaker",         EARTHSHAKER_ID,               -1,   0,   0,   100,  50,    30,  100,  35 },
-	{ "earthshaker_bomblet", EARTHSHAKER_MEGA_ID,          -1,   0,   0,   100,  45,    30,  100,  35 },
+	{ "laser5",              LASER_ID_L5,                  -1,   0,   0,   100,  70,    80,  100,  35 },
+	{ "laser6",              LASER_ID_L6,                  21,  21,  21,    60,  120,    40,   20,  15 },
+	{ "gauss",               GAUSS_ID,                    255, 179,   6,   125,  160,   100,   80,  20 },
+	{ "helix",               HELIX_ID,                     -1,   0,   0,   100,  50,    30,   60,  35 },
+	{ "phoenix",             PHOENIX_ID,                   -1,   0,   0,    40,  60,    30,   50,  35 },
+	{ "omega",               OMEGA_ID,                     -1,   0,   0,    40,  80,    20,   20,  10 },
+	{ "mercury",             MERCURY_ID,                   -1,   0,   0,    40,  20,    20,   50,  35 },
+	{ "flash",               FLASH_ID,                     -1,   0,   0,    50,  80,    10,   20,  10 },
+	{ "guided",              GUIDEDMISS_ID,                -1,   0,   0,    40,  80,    10,  100,  30 },
+	{ "smartmine",           SUPERPROX_ID,                 -1,   0,   0,    30,  90,    25,  100,  35 },
+	{ "earthshaker",         EARTHSHAKER_ID,               -1,   0,   0,   100,  100,    30,  100,  35 },
+	{ "earthshaker_bomblet", EARTHSHAKER_MEGA_ID,          -1,   0,   0,   100,  90,    30,  100,  35 },
 	{ "explosions",          WFX_EXPLOSIONS,              127,  43,  10,     40,  170,   100,  70,  20 },
 	{ "default",             WFX_DEFAULT,                  -1,   0,   0,     50,  100,    20,   30,  35 },
 };
@@ -518,6 +537,15 @@ void apply_light(g3s_lrgb obj_light_emission, int obj_seg, vms_vector *obj_pos, 
 						// off: a blast's light is plain white (the red of the cfg colour taken out), same strength
 						col[0] = col[1] = col[2] = sum / 3.0f;
 					}
+					else if (Objects[objnum].type == OBJ_FIREBALL && wfx >= &Weapon_fx[WFX_HIT_BASE])
+					{
+						// a weapon's hit explosion: the shot's colour, but fainter (more white at the same strength): the blast
+						// is big, so it does not need the shot's full colour; the sparks keep it
+						float grey = sum / 3.0f;
+						col[0] = col[0] * 0.55f + grey * 0.45f;
+						col[1] = col[1] * 0.55f + grey * 0.45f;
+						col[2] = col[2] * 0.55f + grey * 0.45f;
+					}
 				}
 			}
 			else if (full_colour)
@@ -548,7 +576,7 @@ void apply_light(g3s_lrgb obj_light_emission, int obj_seg, vms_vector *obj_pos, 
 			if (wfx)
 				k *= wfx->light;
 			// off is lifted a little and on is eased back (-offlight 130, -enhlight 85): the middle between them
-			k *= (full_colour ? GameArg.GfxEnhLight : GameArg.GfxOffLight) / 100.0f;
+			k *= (full_colour ? GameArg.GfxEnhLight : GameArg.GfxOffLight) / 100.0f * D2_LIGHT_BOOST;
 			col[0] *= k; col[1] *= k; col[2] *= k;
 		}
 		{
@@ -565,7 +593,7 @@ void apply_light(g3s_lrgb obj_light_emission, int obj_seg, vms_vector *obj_pos, 
 			}
 			// a ship's own light (Descent 1 ships light the walls around them): per pixel it
 			// floods the walls right around the ship and hides the colour of shots and blasts,
-			// so it is dimmer (-shiplight, 40% by default) and lights only the walls nearby
+			// so it is dimmer (-shiplight, 60% by default) and lights only the walls nearby
 			if (objnum != -1 && Objects[objnum].type == OBJ_PLAYER && GameArg.GfxShipLight < 100)
 			{
 				float k = GameArg.GfxShipLight / 100.0f;

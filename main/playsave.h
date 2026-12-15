@@ -47,6 +47,7 @@ typedef struct player_config
 	ubyte SecondaryOrder[MAX_SECONDARY_WEAPONS+1];
 	ubyte KeySettings[3][MAX_CONTROLS];
 	ubyte ObserverControlSettings[NUM_OBSERVER_BINDING_TYPES][NUM_OBSERVER_BINDING_SLOTS];
+	ubyte DemoControlSettings[NUM_OBSERVER_BINDING_TYPES][NUM_DEMO_CONTROLS * NUM_OBSERVER_BINDINGS_PER_ACTION]; // demo play, fast forward, rewind, frame modifier (pilot .plx text)
 	ubyte VRRecenterSettings[3][NUM_VR_RECENTER_BINDINGS];	// keyboard, joystick, mouse; 255 = unbound (pilot file only)
 	ubyte KeySettingsD2X[MAX_D2X_CONTROLS];
 	int DefaultDifficulty;
@@ -143,6 +144,7 @@ typedef struct player_config
 	ubyte ClassicAutoselectWeapon;
 	ubyte AutoselectOnlyOnce;
 	ubyte OriginalD1Weapons;
+	ubyte ReducedGaussSplash; // single player: Gauss with a small push and no splash, like the host option in a netgame
 } __pack__ player_config;
 
 extern struct player_config PlayerCfg;

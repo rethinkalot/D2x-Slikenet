@@ -10,6 +10,9 @@
 #include "hudmsg.h"
 #include "byteswap.h"
 #include "playsave.h"
+#include "key.h"
+#include "newdemo.h"
+#include "newdemo2.h"
 
 int RespawningConcussions[MAX_PLAYERS]; 
 int VulcanAmmoBoxesOnBoard[MAX_PLAYERS];
@@ -84,6 +87,11 @@ void reset_obs_at(const char *func, int line) {
 	if (!is_observing_player())
 		return;
 
+	if (Newdemo_state == ND_STATE_PLAYBACK) {
+		newdemo2_begin_observer_playback();
+		return;
+	}
+
 	Current_obs_player = Player_num;
 	// Force the cockpit mode back to full screen, since we don't have data for the gauges.
 	select_cockpit(CM_FULL_SCREEN);
@@ -96,6 +104,10 @@ void reset_obs_at(const char *func, int line) {
 }
 
 void set_obs(int pnum) {
+	if (Newdemo_state == ND_STATE_PLAYBACK && is_observer()) {
+		newdemo2_handle_observer_key(KEY_CTRLED + KEY_1 + pnum);
+		return;
+	}
 	if (Netgame.host_is_obs && pnum == 0) {
 		reset_obs();
 		return;

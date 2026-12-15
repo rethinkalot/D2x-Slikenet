@@ -350,15 +350,15 @@ void select_weapon(int weapon_num, int secondary_flag, int print_message, int wa
                         Fusion_charge=0;
 			//end edit - Victor Rachels
 #endif
-			if (wait_for_rearm) digi_play_sample_once( SOUND_GOOD_SELECTION_PRIMARY, F1_0 );
+			if (wait_for_rearm) digi_play_sample_ship( SOUND_GOOD_SELECTION_PRIMARY, F1_0 );
 
 			if((weapon_num == VULCAN_INDEX || weapon_num == GAUSS_INDEX) && PlayerCfg.VulcanAmmoWarnings && Players[Player_num].primary_ammo[VULCAN_INDEX] != 0) {
 				if(Players[Player_num].primary_ammo[VULCAN_INDEX] < 500/12) {
 					HUD_init_message_literal(HM_MULTI, "Vulcan ammo critical!"); 
-					digi_play_sample(SOUND_HUD_MESSAGE, F1_0);
+					digi_play_sample_ship(SOUND_HUD_MESSAGE, F1_0);
 				} else if(Players[Player_num].primary_ammo[VULCAN_INDEX] < 1000/12) {
 					HUD_init_message_literal(HM_MULTI, "Vulcan ammo low."); 
-					digi_play_sample(SOUND_HUD_MESSAGE, F1_0);
+					digi_play_sample_ship(SOUND_HUD_MESSAGE, F1_0);
 				}
 			}
 
@@ -382,7 +382,7 @@ void select_weapon(int weapon_num, int secondary_flag, int print_message, int wa
 	} else {
 
 		if (Players[Player_num].secondary_weapon != weapon_num) {
-			if (wait_for_rearm) digi_play_sample_once( SOUND_GOOD_SELECTION_SECONDARY, F1_0 );
+			if (wait_for_rearm) digi_play_sample_ship( SOUND_GOOD_SELECTION_SECONDARY, F1_0 );
 #ifdef NETWORK
 			if (Game_mode & GM_MULTI)	{
 				if (wait_for_rearm) multi_send_play_sound(SOUND_GOOD_SELECTION_PRIMARY, F1_0);
@@ -396,7 +396,7 @@ void select_weapon(int weapon_num, int secondary_flag, int print_message, int wa
 		} else	{
 			if (wait_for_rearm)
 			{
-				digi_play_sample_once( SOUND_ALREADY_SELECTED, F1_0 );
+				digi_play_sample_ship( SOUND_ALREADY_SELECTED, F1_0 );
 			}
 
 		}
@@ -410,9 +410,9 @@ void select_weapon(int weapon_num, int secondary_flag, int print_message, int wa
 	if (print_message)
 	{
 		if (weapon_num == LASER_INDEX && !secondary_flag)
-			HUD_init_message(HM_DEFAULT, "%s Level %d %s", weapon_name, player_laser_fire_level()+1, TXT_SELECTED);
+			HUD_init_message(HM_DEFAULT|HM_REDUNDANT, "%s Level %d %s", weapon_name, player_laser_fire_level()+1, TXT_SELECTED);
 		else
-			HUD_init_message(HM_DEFAULT, "%s %s", weapon_name, TXT_SELECTED);
+			HUD_init_message(HM_DEFAULT|HM_REDUNDANT, "%s %s", weapon_name, TXT_SELECTED);
 	}
 
 	if (Game_mode & GM_MULTI)
@@ -442,8 +442,8 @@ void do_weapon_select(int weapon_num, int secondary_flag)
 		    Players[Player_num].laser_level > MAX_LASER_LEVEL && Objects[Players[Player_num].objnum].type != OBJ_GHOST)
 		{
 			Laser_lowered_from = (Laser_lowered_from == Players[Player_num].laser_level) ? -1 : Players[Player_num].laser_level;
-			digi_play_sample_once( SOUND_GOOD_SELECTION_PRIMARY, F1_0 );
-			HUD_init_message(HM_DEFAULT, "%s Level %d %s", PRIMARY_WEAPON_NAMES(weapon_num), player_laser_fire_level()+1, TXT_SELECTED);
+			digi_play_sample_ship( SOUND_GOOD_SELECTION_PRIMARY, F1_0 );
+			HUD_init_message(HM_DEFAULT|HM_REDUNDANT, "%s Level %d %s", PRIMARY_WEAPON_NAMES(weapon_num), player_laser_fire_level()+1, TXT_SELECTED);
 			if (Game_mode & GM_MULTI)
 				multi_send_ship_status();
 			return;
@@ -486,11 +486,11 @@ void do_weapon_select(int weapon_num, int secondary_flag)
 		if (!secondary_flag) {
 			if (weapon_num==SUPER_LASER_INDEX)
 				return; 		//no such thing as super laser, so no error
-			HUD_init_message(HM_DEFAULT, "%s %s!", TXT_DONT_HAVE, PRIMARY_WEAPON_NAMES(weapon_num));
+			HUD_init_message(HM_DEFAULT|HM_REDUNDANT, "%s %s!", TXT_DONT_HAVE, PRIMARY_WEAPON_NAMES(weapon_num));
 		}
 		else
-			HUD_init_message(HM_DEFAULT, "%s %s%s",TXT_HAVE_NO, SECONDARY_WEAPON_NAMES(weapon_num), TXT_SX);
-		digi_play_sample( SOUND_BAD_SELECTION, F1_0 );
+			HUD_init_message(HM_DEFAULT|HM_REDUNDANT, "%s %s%s",TXT_HAVE_NO, SECONDARY_WEAPON_NAMES(weapon_num), TXT_SX);
+		digi_play_sample_ship( SOUND_BAD_SELECTION, F1_0 );
 		return;
 	}
 

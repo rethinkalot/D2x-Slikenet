@@ -584,7 +584,7 @@ void do_omega_stuff(object *parent_objp, vms_vector *firing_pos, object *weapon_
 
 	//	Play sound.
 	if ( fire_sound_is_local(parent_objp-Objects) )
-		digi_play_sample( Weapon_info[weapon_objp->id].flash_sound, F1_0 );
+		digi_play_sample_at( Weapon_info[weapon_objp->id].flash_sound, F1_0, parent_objp->segnum, &parent_objp->pos );
 	else
 		digi_link_sound_to_pos( Weapon_info[weapon_objp->id].flash_sound, weapon_objp->segnum, 0, &weapon_objp->pos, 0, F1_0 );
 
@@ -794,7 +794,7 @@ int Laser_create_new( vms_vector * direction, vms_vector * position, int segnum,
 					volume = F1_0 / 2;
 				if(weapon_type == PLASMA_ID && PlayerCfg.QuietPlasma)  // Plasma's a bit loud, too
 					volume = F1_0  * 3 / 4; 
-				digi_play_sample( Weapon_info[obj->id].flash_sound, volume );
+				digi_play_sample_at( Weapon_info[obj->id].flash_sound, volume, obj->segnum, &obj->pos );
 			} else {
 				if(weapon_type == PLASMA_ID && PlayerCfg.QuietPlasma)  // Plasma's a bit loud, too
 					volume = F1_0  * 3 / 4; 
@@ -1804,17 +1804,17 @@ void do_laser_firing_player(void)
 			if((Players[Player_num].primary_weapon == VULCAN_INDEX || Players[Player_num].primary_weapon == GAUSS_INDEX) && PlayerCfg.VulcanAmmoWarnings) {
 				if(pre_ammo >= warning_increment*4 && post_ammo < warning_increment*4) {
 					HUD_init_message_literal(HM_MULTI, "Vulcan ammo warning."); 
-					digi_play_sample(SOUND_BAD_SELECTION, F1_0);
+					digi_play_sample_ship(SOUND_BAD_SELECTION, F1_0);
 				}
 
 				if(pre_ammo >= warning_increment*2 && post_ammo < warning_increment*2) {
 					HUD_init_message_literal(HM_MULTI, "Vulcan ammo low."); 
-					digi_play_sample(SOUND_BAD_SELECTION, F1_0);
+					digi_play_sample_ship(SOUND_BAD_SELECTION, F1_0);
 				}		
 
 				if(pre_ammo >= warning_increment*1 && post_ammo < warning_increment*1) {
 					HUD_init_message_literal(HM_MULTI, "Vulcan ammo critical!"); 
-					digi_play_sample(SOUND_BAD_SELECTION, F1_0);
+					digi_play_sample_ship(SOUND_BAD_SELECTION, F1_0);
 				}							
 			}
 
@@ -1825,19 +1825,19 @@ void do_laser_firing_player(void)
 			
 				if(pre_ammo >= warning_increment*4 && post_ammo < warning_increment*4) {
 					HUD_init_message_literal(HM_MULTI, "Energy warning."); 
-					digi_play_sample(SOUND_BAD_SELECTION, F1_0);
+					digi_play_sample_ship(SOUND_BAD_SELECTION, F1_0);
 				}
 
 
 				if(pre_ammo >= warning_increment*2 && post_ammo < warning_increment*2) {
 					HUD_init_message_literal(HM_MULTI, "Energy low."); 
-					digi_play_sample(SOUND_BAD_SELECTION, F1_0);
+					digi_play_sample_ship(SOUND_BAD_SELECTION, F1_0);
 				}		
 
 
 				if(pre_ammo >= warning_increment*1 && post_ammo < warning_increment*1) {
 					HUD_init_message_literal(HM_MULTI, "Energy critical!"); 
-					digi_play_sample(SOUND_BAD_SELECTION, F1_0);
+					digi_play_sample_ship(SOUND_BAD_SELECTION, F1_0);
 				}					
 			}
 

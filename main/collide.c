@@ -419,7 +419,7 @@ void collide_weapon_and_wall( object * weapon, fix hitspeed, short hitseg, short
 // Gauss draws, as a picture only (no damage, no push). Walls and robots already draw this same fireball.
 static void maybe_gauss_fireball(object *weapon, vms_vector *pos)
 {
-	if (weapon->id == GAUSS_ID && (Game_mode & GM_MULTI) && Netgame.DisableGaussSplash && !Weapon_info[GAUSS_ID].damage_radius)
+	if (weapon->id == GAUSS_ID && ((Game_mode & GM_MULTI) ? Netgame.DisableGaussSplash : PlayerCfg.ReducedGaussSplash) && !Weapon_info[GAUSS_ID].damage_radius)
 		object_create_explosion(weapon->segnum, pos, Weapon_info[GAUSS_ID].impact_size, Weapon_info[GAUSS_ID].robot_hit_vclip);
 }
 void collide_debris_and_wall( object * debris, fix hitspeed, short hitseg, short hitwall, vms_vector * hitpt);
@@ -1165,7 +1165,7 @@ void collide_player_and_marker( object * marker, object * playerobj, vms_vector 
 	   }
 
 		if (drawn)
-			digi_play_sample( SOUND_MARKER_HIT, F1_0 );
+			digi_play_sample_ship( SOUND_MARKER_HIT, F1_0 );
 
 		detect_escort_goal_accomplished(marker-Objects);
    }
@@ -2223,15 +2223,15 @@ void do_shield_warnings() {
 			
 			if(pre_shields >= warning_increment*1 && post_shields < warning_increment*1) {
 				HUD_init_message_literal(HM_MULTI, "Shield critical!"); 
-				digi_play_sample(SOUND_BAD_SELECTION, F1_0);
+				digi_play_sample_ship(SOUND_BAD_SELECTION, F1_0);
 				reset_shield_warning_damage();
 			} else if(pre_shields >= warning_increment*2 && post_shields < warning_increment*2) {
 				HUD_init_message_literal(HM_MULTI, "Shields low."); 
-				digi_play_sample(SOUND_BAD_SELECTION, F1_0);
+				digi_play_sample_ship(SOUND_BAD_SELECTION, F1_0);
 				reset_shield_warning_damage();
 			} else if(pre_shields >= warning_increment*4 && post_shields < warning_increment*4) {
 				HUD_init_message_literal(HM_MULTI, "Shield warning."); 
-				digi_play_sample(SOUND_BAD_SELECTION, F1_0);
+				digi_play_sample_ship(SOUND_BAD_SELECTION, F1_0);
 				reset_shield_warning_damage();
 			}		
 

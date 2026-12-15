@@ -1366,6 +1366,9 @@ void add_obj_to_seglist(int objnum,int listnum)
 	
 		marker = render_obj_list[checkn][i];
 
+		if (marker >= 0)	// a full list with no end mark (an object number where a chain link belongs): would loop forever
+			return;
+
 		if (marker != -1) {
 			checkn = -marker;
 			//Assert(checkn < MAX_RENDER_SEGS+N_EXTRA_OBJ_LISTS);
@@ -1543,14 +1546,21 @@ void build_object_lists(int n_segs)
 		segnum = Render_list[nn];
 
 		if (segnum != -1) {
-			int objnum;
+			int objnum, guard = 0;
 			object *obj;
 
 			for (objnum=Segments[segnum].objects;objnum!=-1;objnum = obj->next) {
 				int new_segnum,list_pos;
 
+				// a circular segment object list (demo playback) never ends: rebuild the lists and skip this segment
+				if (++guard > MAX_OBJECTS || objnum < 0 || objnum >= MAX_OBJECTS) {
+					con_printf(CON_URGENT, "render: object list of segment %d is broken, rebuilt\n", segnum);
+					obj_relink_all();
+					break;
+				}
+
 				obj = &Objects[objnum];
-				
+
 				if (obj->type == OBJ_NONE)
 					continue;
 

@@ -934,7 +934,10 @@ void play_homing_warning(void)
 			beep_delay = F1_0/8;
 
 		if (GameTime64 - Last_warning_beep_time > beep_delay/2 || Last_warning_beep_time > GameTime64) {
-			digi_play_sample( SOUND_HOMING_WARNING, F1_0 );
+			{	// a dem2 records the beep at the tracked ship, so it follows the ship you watch
+				object *tracked = &Objects[Players[pnum].objnum];
+				digi_play_sample_at( SOUND_HOMING_WARNING, F1_0, tracked->segnum, &tracked->pos );
+			}
 			Last_warning_beep_time = GameTime64;
 		}
 	}
@@ -1626,7 +1629,7 @@ void add_points_to_score(int points)
 		Players[Player_num].lives += Players[Player_num].score/EXTRA_SHIP_SCORE - prev_score/EXTRA_SHIP_SCORE;
 		powerup_basic(20, 20, 20, 0, "%s", TXT_EXTRA_LIFE);
 		if ((snd=Powerup_info[POW_EXTRA_LIFE].hit_sound) > -1 )
-			digi_play_sample( snd, F1_0 );
+			digi_play_sample_ship( snd, F1_0 );
 	}
 }
 
@@ -1652,7 +1655,7 @@ void add_bonus_points_to_score(int points)
 		int snd;
 		Players[Player_num].lives += Players[Player_num].score/EXTRA_SHIP_SCORE - prev_score/EXTRA_SHIP_SCORE;
 		if ((snd=Powerup_info[POW_EXTRA_LIFE].hit_sound) > -1 )
-			digi_play_sample( snd, F1_0 );
+			digi_play_sample_ship( snd, F1_0 );
 	}
 }
 
@@ -4409,7 +4412,16 @@ int see_object(int objnum)
 	fq.p0 					= &Viewer->pos;
 	fq.p1 					= &Objects[objnum].pos;
 	fq.rad 					= 0;
+	// The viewer can be a camera copy outside the Objects array (observer playback); then use the
+	// object being watched, or our own, so the collision code never indexes Objects[] out of range.
 	fq.thisobjnum			= Viewer - Objects;
+	if (fq.thisobjnum < 0 || fq.thisobjnum > Highest_object_index)
+	{
+		int self = (Current_obs_player >= 0 && Current_obs_player < MAX_PLAYERS) ? Players[Current_obs_player].objnum : -1;
+		if (self < 0 || self > Highest_object_index)
+			self = Players[Player_num].objnum;
+		fq.thisobjnum = (self >= 0 && self <= Highest_object_index) ? self : -1;
+	}
 	fq.flags 				= FQ_TRANSWALL | FQ_CHECK_OBJS | FQ_GET_SEGLIST;
 	fq.startseg				= Viewer->segnum;
 	fq.ignore_obj_list	= NULL;
@@ -4846,7 +4858,7 @@ void draw_hud()
 		return;
 
 	// Cruise speed
-	if ( Player_num > -1 && Viewer->type==OBJ_PLAYER && Viewer->id==Player_num && PlayerCfg.CurrentCockpitMode != CM_REAR_VIEW)	{
+	if ( Player_num > -1 && ((Viewer->type==OBJ_PLAYER && Viewer->id==Player_num) || chasecam_active()) && PlayerCfg.CurrentCockpitMode != CM_REAR_VIEW)	{
 		int	x = FSPACX(1);
 		int	y = grd_curcanv->cv_bitmap.bm_h;
 

@@ -745,7 +745,7 @@ void do_cloak_stuff(void)
 			{
 				Players[i].flags &= ~PLAYER_FLAGS_CLOAKED;
 				if (i == Player_num) {
-					digi_play_sample( SOUND_CLOAK_OFF, F1_0);
+					digi_play_sample_ship( SOUND_CLOAK_OFF, F1_0);
 #ifdef NETWORK
 					if (Game_mode & GM_MULTI)
 					{
@@ -772,7 +772,7 @@ void do_invulnerable_stuff(void)
 			Players[Player_num].flags ^= PLAYER_FLAGS_INVULNERABLE;
 			if (FakingInvul==0 && Newdemo_state != ND_STATE_PLAYBACK)
 			{
-				digi_play_sample( SOUND_INVULNERABILITY_OFF, F1_0);
+				digi_play_sample_ship( SOUND_INVULNERABILITY_OFF, F1_0);
 				#ifdef NETWORK
 				if (Game_mode & GM_MULTI)
 				{
@@ -940,7 +940,7 @@ void diminish_palette_towards_normal(void)
 		}
 
 		if (Time_flash_last_played + F1_0/8 < GameTime64) {
-			digi_play_sample( SOUND_CLOAK_OFF, Flash_effect/4);
+			digi_play_sample_ship( SOUND_CLOAK_OFF, Flash_effect/4);
 			Time_flash_last_played = GameTime64;
 		}
 
@@ -1419,6 +1419,7 @@ int game_handler(window *wind, d_event *event, void *data)
 
 			// After this frame's network and object updates, so the camera and the observed ship share one position
 			observer_camera_update();
+			chasecam_update();
 
 			if (!Automap_active)		// efficiency hack
 			{
@@ -1434,7 +1435,7 @@ int game_handler(window *wind, d_event *event, void *data)
 			digi_stop_digi_sounds();
 
 			if ( (Newdemo_state == ND_STATE_RECORDING) || (Newdemo_state == ND_STATE_PAUSED) )
-				newdemo_stop_recording(0);
+				newdemo_stop_recording(0, 1);
 
 #ifdef NETWORK
 			multi_leave_game();
@@ -1535,7 +1536,7 @@ void do_ambient_sounds()
 
 	if (((d_rand() << 3) < FrameTime)) {						//play the sound
 		fix volume = d_rand() + f1_0/2;
-		digi_play_sample(sound,volume);
+		digi_play_sample_ship(sound,volume);
 	}
 }
 
@@ -2005,7 +2006,7 @@ void FireLaser()
 
 			if (Fusion_next_sound_time < GameTime64) {
 				if (Fusion_charge > F1_0*2) {
-					digi_play_sample( 11, F1_0 );
+					digi_play_sample_ship( 11, F1_0 );
 
 					fix damage = d_rand() * 4; 
 					#ifdef NETWORK
@@ -2020,7 +2021,7 @@ void FireLaser()
 					apply_damage_to_player(ConsoleObject, ConsoleObject, damage, 0);
 				} else {
 					create_awareness_event(ConsoleObject, PA_WEAPON_ROBOT_COLLISION);
-					digi_play_sample( SOUND_FUSION_WARMUP, F1_0 );
+					digi_play_sample_ship( SOUND_FUSION_WARMUP, F1_0 );
 					#ifdef NETWORK
 					if (Game_mode & GM_MULTI)
 						multi_send_play_sound(SOUND_FUSION_WARMUP, F1_0);
