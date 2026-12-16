@@ -143,7 +143,7 @@ Explosions now throw sparks, embers and smoke, missiles leave a thin smoke trail
 - **Chase Camera Cheat**
 Type byebyemonkey in single player for a chase camera 15 units behind your ship. Rear view puts it in front looking back, and F3 still cycles cockpit, status bar and full screen HUD. It switches off while you are dead, in the end sequence and while recording a demo.
 - **Engine Glow**
-Ships show two red-orange glows at their thrusters, placed from the ship model. They brighten with speed and stay round from every angle.
+Ships show two red-orange glows at their thrusters, placed from the ship model. They brighten with speed and stay round from every angle. They are always on with custom models, whatever the particles option says, and off without custom models.
 
 ## OpenGL
 
