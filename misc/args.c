@@ -270,6 +270,9 @@ void ReadCmdArgs(void)
 	GameArg.GfxHeadlight 		= get_int_arg("-headlight", 100);
 	if (GameArg.GfxHeadlight < 0) GameArg.GfxHeadlight = 0;
 	if (GameArg.GfxHeadlight > 200) GameArg.GfxHeadlight = 200;
+	// Ultra wide: -uw, or the exe is named ...uw.exe (D2x-Redux-GL-SLikeNet1.2uw.exe)
+	GameArg.GfxUltraWide 		= FindArg("-uw") ||
+		(Num_args > 0 && strlen(Args[0]) >= 6 && !d_stricmp(Args[0] + strlen(Args[0]) - 6, "uw.exe"));
 	GameArg.GfxSoftFade 		= get_int_arg("-softfade", 0);
 	if (GameArg.GfxSoftFade < 0) GameArg.GfxSoftFade = 0;
 	if (GameArg.GfxSoftFade > 200) GameArg.GfxSoftFade = 200;

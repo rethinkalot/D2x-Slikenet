@@ -117,6 +117,7 @@ typedef struct Arg
 	int GfxVRGlow;           // -vrglow: energy weapons' glow in VR, percent
 	int GfxHeadlight;
 	int GfxSoftFade; // -softfade <n>: sprites fade out within n/10 units of a wall (0 = no fade, the default)
+	int GfxUltraWide; // -uw, or an exe named *uw.exe: FOV 90 keeps the stock vertical view at any screen width (as Redux)
 	int GfxOffBlast; // -offblast <pct>: with Enhanced Lighting off, blasts (explosions) reach this much further on top of -offreach
 	int GfxOffReach; // -offreach <pct>: with Enhanced Lighting off, the radius of shots and blasts in weapon_fx.cfg is this much of itself (100 = as written)
 	int GfxShipRadius; // -shipradius <units>: how far a ship's own light reaches (100 = as before; a cube is 20)
