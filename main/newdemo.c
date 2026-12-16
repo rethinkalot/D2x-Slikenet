@@ -1249,12 +1249,12 @@ void newdemo_v1_record_wall_hit_process( int segnum, int side, int damage, int p
 	start_time();
 }
 
-void newdemo_record_guided_start ()
+void newdemo_v1_record_guided_start ()
 {
 	nd_write_byte (ND_EVENT_START_GUIDED);
 }
 
-void newdemo_record_guided_end ()
+void newdemo_v1_record_guided_end ()
 {
 	nd_write_byte (ND_EVENT_END_GUIDED);
 }
@@ -1707,9 +1707,9 @@ void newdemo_v1_record_oneframeevent_update()
 		newdemo_v1_record_restore_rearview();
 
 	if (Viewer == Guided_missile[Player_num])
-		newdemo_record_guided_start();
+		newdemo_v1_record_guided_start();
 	else
-		newdemo_record_guided_end();
+		newdemo_v1_record_guided_end();
 }
 
 enum purpose_type

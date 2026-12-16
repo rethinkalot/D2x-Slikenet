@@ -159,6 +159,10 @@ void newdemo_record_player_afterburner_state(ubyte a) { if (!nd2_selected) newde
 void newdemo_record_multi_afterburner_stop(ubyte a) { if (!nd2_selected) newdemo_v1_record_multi_afterburner_stop(a); }
 void newdemo_record_cloaking_wall(int a, int b, ubyte c, ubyte d, fix e, fix f, fix g, fix h, fix i) { if (!nd2_selected) newdemo_v1_record_cloaking_wall(a, b, c, d, e, f, g, h, i); }
 void newdemo_record_secret_exit_blown(int a) { if (!nd2_selected) newdemo_v1_record_secret_exit_blown(a); }
+extern void newdemo_v1_record_guided_start(void);
+extern void newdemo_v1_record_guided_end(void);
+void newdemo_record_guided_start(void) { if (!nd2_selected) newdemo_v1_record_guided_start(); }
+void newdemo_record_guided_end(void) { if (!nd2_selected) newdemo_v1_record_guided_end(); }
 
 /* These three declarations exist in the public header for historical
  * callers, but v1 never implemented them.  Keep them harmless in v1 and
