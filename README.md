@@ -45,6 +45,8 @@ Your "SLikeNet Peer Link Success" line shows 2 seconds after a player appears an
 Your "SLikeNet Peer Link Success" line plays slikenetmsg.wav 2 seconds after a player appears, and the chat line for everyone follows at 3 seconds with the same sound.
 - **Link Failure Reason In The Log**
 When a SLikeNet link fails, gamelog.txt gets one line with the real reason (no dial, no reply, no hello, full or no lane), the address and port dialled, your own port, whether you are host or joiner, and how many other players are linked.
+- **D2x-SLikeNet 1.1 Plays With Redux 1.1**
+D2x-SLikeNet1.1.exe joins and hosts D2X-Redux 1.1 games (protocol 30005), with plain UDP as the fallback when a SLikeNet link cannot come up. It sends the same request ID Redux 1.1 expects, so Redux hosts answer it.
 
 ## Running several copies on one PC
 
@@ -72,6 +74,8 @@ Observing is its own part of the game. Observers have their own controls and cam
 The OBSERVERS list and streaks sit above the FPS line in every view, live and in observer demo playback, instead of at the bottom right over the weapon rows.
 - **Observer Ping**
 Observers now get the host's ping table, so with F6 network stats and the kill list on, the kill list shows real pings instead of 0. In a normal game they are from the followed player's point of view; with Retro Protocol they are the host's ping to each player.
+- **Outline Through Walls (F4)**
+Press F4 as an observer or in a demo to see every ship as a thin outline in its own colour, even behind walls, so you can follow a fight you cannot see. Press F4 again to switch it off.
 
 ## Demos
 
@@ -90,6 +94,10 @@ Prox bombs and smart mines picked up or dropped while another secondary is selec
 Effects and sound play back with the demo, and you can switch views, fly free, use a chase cam and see the ghost status bar. Your own demo binds work, and a demo holds at its end instead of closing.
 - **Pickup Lines Left Out Of Demos**
 New demos no longer save weapon pickup and weapon select messages, so another ship's view stops showing the recorder's pickups. Older demos still show them.
+- **Flash And Lock Tone Only For The Player You Watch**
+Screen flashes in a demo now show only when you watch a player in first person, and only that player's flashes. The homing lock tone plays only for the ship the camera is in.
+- **Demo Restart And Jump To End**
+Ctrl+Rewind restarts the demo and Ctrl+Fast Forward jumps to the end. Free flight keys always work, even while the demo is paused.
 
 ## HUD and options
 
@@ -129,6 +137,8 @@ A new bounty target is never the host who is observing, and a leaving player is 
 A new option on the team selection screen. Touch your own dropped flag and it goes back to your goal, and after a score the new flag appears in its own goal instead of a random spot. Off keeps the original rules.
 - **960x540 Default Resolution**
 Fresh installs now start at 960x540 (16:9) instead of the old 640x480, and so does the Default answer when the game asks about a too-big resolution at startup. Your saved resolution in descent.cfg is kept as it is.
+- **Weapon Boxes Let A Custom HUD Show Through**
+The weapon picture boxes no longer draw a black backing, so a custom 2D cockpit is seen behind them.
 
 ## Features
 
@@ -144,6 +154,10 @@ Explosions now throw sparks, embers and smoke, missiles leave a thin smoke trail
 Type byebyemonkey in single player for a chase camera 15 units behind your ship. Rear view puts it in front looking back, and F3 still cycles cockpit, status bar and full screen HUD. It switches off while you are dead, in the end sequence and while recording a demo.
 - **Engine Glow**
 Each thruster glows twice: a round fireball that always faces you, and a flat disc fixed right behind the fan. Both are placed from the ship model, fade in and out smoothly, and brighten by speed in three stages: 40% at 58, 65% at 76 and full at 95. They are always on with custom models, whatever the particles option says, and off without custom models.
+- **Steadier Frame Rate**
+Vsync is off and the particle shaders are warmed up at start, so the first explosions in a fight no longer hitch.
+- **Two Builds In One Zip: 1.1 And 1.2**
+The download holds D2x-SLikeNet1.1.exe and D2x-SLikeNet1.2.exe. Play 1.1 to join Redux 1.1 games, and 1.2 for the full OpenGL features with SLikeNet only.
 
 ## OpenGL
 
@@ -295,6 +309,12 @@ Hit glows and sparks near a door frame, grate or fan are no longer sliced off wi
 Print Screen is no longer ignored. It takes the game's own screenshot once per press, as it originally did.
 - **Sharper Ship Textures**
 Ship models now get the same anisotropic filtering as everything else, so they stay sharp at an angle.
+- **Hits Land On The Hull**
+Sparks and explosions from confirmed hits now appear on the real ship hull instead of the invisible bubble around it. The hitbox did not change.
+- **Hits Confirmed By The Victim Flash Through Walls**
+A hit the victim confirmed with a clang now flashes through walls for observers and demo viewers. Shots that only touch the bubble show nothing.
+- **Demo Crash Fixed**
+Watching a demo no longer crashes the game when the observer camera lights an object.
 
 ## For testers
 
