@@ -645,7 +645,7 @@ int ogl_init_window(int x, int y)
 	if (gl_initialized)
 		ogl_smash_texture_list_internal();//if we are or were fullscreen, changing vid mode will invalidate current textures
 
-	SDL_WM_SetCaption(DESCENT_VERSION, "Descent II");
+	SDL_WM_SetCaption(DESCENT_WINDOW_TITLE, "Descent II");
 	SDL_WM_SetIcon( SDL_LoadBMP( "d2x-redux.bmp" ), NULL );
 
 	use_x=x;
@@ -690,6 +690,16 @@ int ogl_init_window(int x, int y)
 #endif
 	}
 	gr_window_place();
+
+#ifdef _WIN32
+	// vsync is always off: the driver's own setting (a panel forcing it on) is overridden, so the frame cap is the only pacing
+	{
+		typedef int (__stdcall *swap_interval_fn)(int);
+		swap_interval_fn swap_interval = (swap_interval_fn)SDL_GL_GetProcAddress("wglSwapIntervalEXT");
+		if (swap_interval)
+			swap_interval(0);
+	}
+#endif
 
 #ifdef OGLES
 #ifndef RPI

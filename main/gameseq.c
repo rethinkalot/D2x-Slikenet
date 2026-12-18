@@ -885,9 +885,9 @@ void create_player_appearance_effect(object *player_obj)
 #endif
 
 	if (player_obj == Viewer)
-		vm_vec_scale_add(&pos, &player_obj->pos, &player_obj->orient.fvec, fixmul(player_obj->size,flash_dist));
-	else
-		pos = player_obj->pos;
+    vm_vec_scale_add(&pos, &player_obj->pos, &player_obj->orient.fvec, fixmul(player_obj->size,flash_dist));
+    else
+        pos = player_obj->pos;
 
 	// Enhanced Lighting Effects: a flare of light, and the shield bubble forming round the ship
 	spawn_light_pulse(&pos);
@@ -1049,6 +1049,7 @@ void LoadLevel(int level_num,int page_in_textures)
 		piggy_load_level_data();
 #ifdef OGL
 		ogl_cache_level_textures();
+		{ extern void ogl_particles_warm(void); ogl_particles_warm(); } // build the particle shader now, not at the first explosion
 #endif
 	}
 

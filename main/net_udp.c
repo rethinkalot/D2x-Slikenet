@@ -2698,6 +2698,7 @@ void net_udp_process_version_deny(ubyte *data, struct _sockaddr sender_addr)
     Netgame.protocol.udp.program_iver[1] = GET_INTEL_SHORT(&data[3]);
     Netgame.protocol.udp.program_iver[2] = GET_INTEL_SHORT(&data[5]);
     Netgame.protocol.udp.program_iver[3] = GET_INTEL_SHORT(&data[7]);
+    con_printf(CON_NET_STATUS, "Join log: host DENIED version %d.%d.%d proto %d\n", Netgame.protocol.udp.program_iver[0], Netgame.protocol.udp.program_iver[1], Netgame.protocol.udp.program_iver[2], Netgame.protocol.udp.program_iver[3]);
     Netgame.protocol.udp.valid = -1;
 }
 
@@ -2706,6 +2707,7 @@ void net_udp_request_game_info(struct _sockaddr game_addr, int lite)
     ubyte buf[UPID_GAME_INFO_REQ_SIZE];
     
     buf[0] = (lite?UPID_GAME_INFO_LITE_REQ:UPID_GAME_INFO_REQ);
+    con_printf(CON_NET_STATUS, "Join log: game info request out, v%d.%d.%d proto %d\n", DXX_VERSION_MAJORi, DXX_VERSION_MINORi, DXX_VERSION_MICROi, MULTI_PROTO_VERSION);
     memcpy(&(buf[1]), UDP_REQ_ID, 4);
     PUT_INTEL_SHORT(buf + 5, DXX_VERSION_MAJORi);
     PUT_INTEL_SHORT(buf + 7, DXX_VERSION_MINORi);
@@ -2896,7 +2898,7 @@ void net_udp_send_game_info(struct _sockaddr sender_addr, ubyte info_upid, ubyte
         buf[len] = Netgame.NoFriendlyFire;						len++;
         buf[len] = Netgame.RetroProtocol;						len++;
         buf[len] = Netgame.RespawnConcs;						len++;
-        buf[len] = Netgame.AllowColoredLighting; 				len++; 
+        buf[len] = 0; /* old coloured dynamic lighting: never offered to anyone */ 				len++; 
         buf[len] = Netgame.FairColors;			 				len++; 		
         buf[len] = Netgame.BlackAndWhitePyros; 				len++; 
         buf[len] = Netgame.SpawnStyle;		                len++; 
@@ -3158,7 +3160,7 @@ int net_udp_process_game_info(ubyte *data, int data_len, struct _sockaddr game_a
         Netgame.NoFriendlyFire = data[len];						len++;
         Netgame.RetroProtocol = data[len];						len++; 
         Netgame.RespawnConcs  = data[len];						len++; 
-        Netgame.AllowColoredLighting = data[len];				len++; 
+        Netgame.AllowColoredLighting = 0; /* ignored: the old coloured dynamic lighting is not used */				len++; 
         Netgame.FairColors = data[len];							len++; 
         Netgame.BlackAndWhitePyros = data[len];				len++; 
         Netgame.SpawnStyle = data[len];				len++; 
@@ -3296,6 +3298,7 @@ void net_udp_process_packet(ubyte *data, struct _sockaddr sender_addr, int lengt
 {
     UDP_sequence_packet their;
     memset(&their, 0, sizeof(UDP_sequence_packet));
+    con_printf(CON_NET_STATUS, "Join log: packet in, pid %d, %d bytes\n", data[0], length);
 
     if(! pass_security_check(data, sender_addr, length, ! is_proxy)) {
         con_printf(CON_URGENT, "Dropped pid %s: failed security checks.\n", msg_name(data[0])); 
@@ -3879,6 +3882,7 @@ int net_udp_start_game(void)
     net_udp_leave_snapshot_valid = 0;
     net_udp_telemetry_reset();
 
+    GameCfg.NetHostPort = atoi(UDP_HostPort); // remembered for the next time
     i = udp_open_socket(0, atoi(UDP_HostPort));
 
     if (i != 0)

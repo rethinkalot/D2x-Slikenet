@@ -708,8 +708,27 @@ span weapon_window_right_hires[] = {
 void ogl_set_bitmap_tint(float r, float g, float b, float a); // arch/ogl/ogl.c
 #endif
 
+// -hudlog: every HUD bitmap drawn (index in the PIG, size, place) is written to gamelog.txt the first time it is seen
+static void hudlog_bitmap(const char *how, int x, int y, int w, int h, grs_bitmap *bm)
+{
+	static int seen[512][3], n;
+	int i, idx = (int)(bm - GameBitmaps);
+
+	if (!GameArg.HudLog || idx < 0 || idx >= MAX_BITMAP_FILES)
+		return;
+	for (i = 0; i < n; i++)
+		if (seen[i][0] == idx && seen[i][1] == x && seen[i][2] == y)
+			return;
+	if (n < 512)
+	{
+		seen[n][0] = idx; seen[n][1] = x; seen[n][2] = y; n++;
+	}
+	con_printf(CON_NORMAL, "HUDLOG %s: PIG bitmap %d, %dx%d drawn at %d,%d as %dx%d, cockpit mode %d\n", how, idx, bm->bm_w, bm->bm_h, x, y, w, h, PlayerCfg.CurrentCockpitMode);
+}
+
 static inline void hud_bitblt_free (int x, int y, int w, int h, grs_bitmap *bm)
 {
+	hudlog_bitmap("free", x, y, w, h, bm);
 #ifdef OGL
 	ogl_ubitmapm_cs (x,y,w,h,bm,-1,F1_0);
 #else
@@ -719,6 +738,7 @@ static inline void hud_bitblt_free (int x, int y, int w, int h, grs_bitmap *bm)
 
 static inline void hud_bitblt (int x, int y, grs_bitmap *bm)
 {
+	hudlog_bitmap("plain", x, y, bm->bm_w, bm->bm_h, bm);
 #ifdef OGL
 	ogl_ubitmapm_cs (x,y,HUD_SCALE_X (bm->bm_w),HUD_SCALE_Y (bm->bm_h),bm,-1,F1_0);
 #else
@@ -923,8 +943,16 @@ void play_homing_warning(void)
 
 	int pnum = get_pnum_for_hud();
 
-	if (Endlevel_sequence || Player_is_dead || Newdemo_state == ND_STATE_PLAYBACK)
+	if (Endlevel_sequence || Player_is_dead)
 		return;
+	// the lock warning is heard from a ship's cockpit only, and it is the lock of the ship the camera is in:
+	if (Newdemo_state == ND_STATE_PLAYBACK)
+	{
+		if (nd2_watching_recorder() || !newdemo2_first_person())
+			return; // the recorder's own beep is the recorded one; third person and free flight hear none
+	}
+	else if (is_observer() && (Obs_at_distance || !is_observing_player()))
+		return; // a live observer: first person only
 
 	if (Players[pnum].homing_object_dist >= 0) {
 		beep_delay = Players[pnum].homing_object_dist/128;
@@ -936,7 +964,7 @@ void play_homing_warning(void)
 		if (GameTime64 - Last_warning_beep_time > beep_delay/2 || Last_warning_beep_time > GameTime64) {
 			{	// a dem2 records the beep at the tracked ship, so it follows the ship you watch
 				object *tracked = &Objects[Players[pnum].objnum];
-				digi_play_sample_at( SOUND_HOMING_WARNING, F1_0, tracked->segnum, &tracked->pos );
+				digi_play_sample_at( SOUND_HOMING_WARNING, Newdemo_state == ND_STATE_PLAYBACK ? F1_0*3/4 : F1_0, /* watched player in a dem2: a quarter quieter */ tracked->segnum, &tracked->pos );
 			}
 			Last_warning_beep_time = GameTime64;
 		}
@@ -2020,8 +2048,8 @@ void draw_weapon_info_sub(int info_index,gauge_box *box,int pic_x,int pic_y,char
 
 	int pnum = get_pnum_for_hud();
 
-	//clear the window (the 3D cockpit's HUD texture is cleared every frame)
-	if (PlayerCfg.CurrentCockpitMode != CM_MODEL_3D) {
+	// The black clear behind the weapon picture is gone: the weapon boxes are transparent, so a custom cockpit shows through them
+	if (0) {
 	gr_setcolor(BM_XRGB(0,0,0));
 	gr_rect(HUD_SCALE_X(box->left),HUD_SCALE_Y(box->top),HUD_SCALE_X(box->right),HUD_SCALE_Y(box->bot));
 	}
@@ -2557,6 +2585,9 @@ static const xy primary_offsets[4] = 	{ {-30,14}, {-16,6},	{-15,6}, {-8, 2} };
 static const xy secondary_offsets[4] =	{ {-24,2},	{-12,0}, {-12,1}, {-6,-2} };
 
 //draw the reticle
+#ifdef OGL
+extern int ogl_reticle_dy; // ogl.c: the vertex reticle's shift down, in pixels
+#endif
 void show_reticle(int reticle_type, int secondary_display)
 {
 	int pnum = get_pnum_for_hud();
@@ -2571,6 +2602,13 @@ void show_reticle(int reticle_type, int secondary_display)
 
 	x = grd_curcanv->cv_bitmap.bm_w/2;
 	y = grd_curcanv->cv_bitmap.bm_h/2;
+	{
+		int drop = chasecam_reticle_drop(grd_curcanv->cv_bitmap.bm_h); // the chase view: the reticle sits where the lasers end up
+		y += drop;
+#ifdef OGL
+		ogl_reticle_dy = drop;
+#endif
+	}
 	size = (grd_curcanv->cv_bitmap.bm_h / (32-(PlayerCfg.ReticleSize*4)));
 
 	laser_ready = allowed_to_fire_laser();

@@ -433,11 +433,14 @@ void draw_cloaked_object(object *obj,g3s_lrgb light,fix *glow,fix64 cloak_start_
 // closer than 15 units to the camera fades further, to almost invisible at 5 units, whatever the option.
 // Fade levels here: 0 is solid and a higher level is more transparent (alpha = 1 - level/33).
 object *spectate_watched(void);
+extern int ogl_xray_redrawing; /* arch/ogl: a ship being redrawn over its observer outline */
 static int observer_ship_fade(object *obj)
 {
+    if (ogl_xray_redrawing)
+        return GR_FADE_OFF; // the redraw covers the outline lines on the ship itself: it must be opaque, not faded
 	int spectating = Spectating && Player_exploded && Viewer == Dead_player_camera;
 
-	if (obj->type != OBJ_PLAYER || !(is_observer() || spectating))
+	if (obj->type != OBJ_PLAYER || !(is_observer() || spectating || chasecam_active()))
 		return GR_FADE_OFF;
 
 	int base = 0;
@@ -466,6 +469,10 @@ static int observer_ship_fade(object *obj)
 			if (nearest)
 				base = CLOAKED_FADE_LEVEL * 2 / 3;
 		}
+	} else if (chasecam_active()) {
+		// the chase camera sees your own ship the way an observer sees the ship it watches
+		if (obj == ConsoleObject)
+			base = CLOAKED_FADE_LEVEL * 2 / 3;
 	} else if (Obs_at_distance && is_observing_player() && Players[Current_obs_player].objnum == obj - Objects)
 		base = CLOAKED_FADE_LEVEL * 2 / 3;
 
@@ -480,6 +487,7 @@ static int observer_ship_fade(object *obj)
 }
 
 //draw an object which renders as a polygon model
+extern int ogl_xray_redrawing; /* arch/ogl: a ship being redrawn over its observer outline */
 void draw_polygon_object(object *obj)
 {
 	g3s_lrgb light;
@@ -660,7 +668,7 @@ void draw_polygon_object(object *obj)
 			// engine glow sprite: a soft orange glow at the rear of a player ship, only while it thrusts
 			// (own ship: real thrust; other ships: speed, as engine_glow_value above). Idle = 0.2, so that is level 0.
 			// (on with custom models, off without them, or when the host does not allow them: the glow belongs to the models)
-			if (obj->type == OBJ_PLAYER && obj != Viewer && !(Players[obj->id].flags & PLAYER_FLAGS_CLOAKED) &&
+			if (obj->type == OBJ_PLAYER && obj != Viewer && !ogl_xray_redrawing && !(Players[obj->id].flags & PLAYER_FLAGS_CLOAKED) &&
 				GameCfg.UseCustomModels &&
 				(!(Game_mode & GM_MULTI) || Newdemo_state == ND_STATE_PLAYBACK || Netgame.AllowCustomModelsTextures)) {
 				// by speed (not thrust, which is all or nothing on a key and dips at full speed), eased so it neither
@@ -1869,6 +1877,33 @@ int chasecam_active(void)
 	return Viewer == &Chase_camera;
 }
 
+// The chase camera sits 4 units above the line the lasers fly along, so the far end of the lasers lands below the screen
+// centre. The reticle drops to where that line is 60 units ahead of the ship (half the screen height is tan(vertical FOV / 2)).
+extern fix Render_zoom;
+int chasecam_reticle_drop(int canvas_h)
+{
+	float back = PlayerCfg.ObsIncreaseThirdPersonDist[get_observer_game_mode()] ? 30.0f : 20.0f;
+
+	if (!chasecam_active() || Rear_view || Render_zoom <= 0)
+		return 0;
+	return (int)(canvas_h * 0.5f * (4.0f / (back + 60.0f)) / f2fl(Render_zoom));
+}
+
+int chasecam_available(void)
+{
+	return !(Game_mode & GM_MULTI) && (Newdemo_state == ND_STATE_NORMAL || newdemo_is_dem2_recording()) && !Player_is_dead && !Endlevel_sequence;
+}
+
+int chasecam_on(void)
+{
+	return Chase_cam_on;
+}
+
+void chasecam_set(int on)
+{
+	Chase_cam_on = on != 0;
+}
+
 void chasecam_toggle(void)
 {
 	Chase_cam_on = !Chase_cam_on;
@@ -1882,7 +1917,7 @@ void chasecam_update(void)
 	fvi_info hit;
 	vms_vector back, p1;
 
-	if (!Chase_cam_on || (Game_mode & GM_MULTI) || Newdemo_state != ND_STATE_NORMAL || Player_is_dead ||
+	if (!Chase_cam_on || (Game_mode & GM_MULTI) || (Newdemo_state != ND_STATE_NORMAL && !newdemo_is_dem2_recording()) || Player_is_dead ||
 		Endlevel_sequence || !t || t->type != OBJ_PLAYER) {
 		if (Viewer == &Chase_camera)
 			Viewer = ConsoleObject;
@@ -1892,7 +1927,11 @@ void chasecam_update(void)
 		return;
 
 	// rear view: the camera goes in front of the ship and looks back at it
-	vm_vec_copy_scale(&back, &t->orient.fvec, Rear_view ? F1_0 * 15 : -F1_0 * 15);
+	// the observer's third person distance: 20 units back, 30 with "Increase third person distance"
+	{
+		fix d = F1_0 * (PlayerCfg.ObsIncreaseThirdPersonDist[get_observer_game_mode()] ? 30 : 20);
+		vm_vec_copy_scale(&back, &t->orient.fvec, Rear_view ? d : -d);
+	}
 	vm_vec_scale_add2(&back, &t->orient.uvec, F1_0 * 4);
 	vm_vec_add(&p1, &t->pos, &back);
 

@@ -103,5 +103,6 @@ extern void update_rendered_data(int window_num, object *viewer, int rear_view_f
 
 int game_fov(void); // render.c: FOV slider value, or 90 in non-co-op multiplayer
 int game_fov_max(void); // render.c: the most the FOV slider goes to right now (110 in non-co-op multiplayer, else 120)
+int game_fov_available(void); // render.c: 0 on a screen wider than 16:9 (no FOV slider there)
 
 #endif /* _RENDER_H */

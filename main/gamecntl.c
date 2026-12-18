@@ -206,6 +206,18 @@ void do_weapon_n_item_stuff(void);
 
 fix64 newdemo_single_frame_time;
 
+// A demo observer bind for this key press. In free flight a key that is also a flight control flies; only changing players
+// (and, with Ctrl held, the demo keys: see newdemo2_observer_flying) still work on such a key.
+static int demo_observer_action(d_event *event)
+{
+    int action = kconfig_observer_action(event);
+    if (newdemo2_observer_flying() && kconfig_key_is_flight(event) &&
+        action != OBSERVER_CONTROL_PREVIOUS_PLAYER && action != OBSERVER_CONTROL_NEXT_PLAYER)
+        return 0;
+    return action;
+}
+
+
 void update_vcr_state(void)
 {
 	if (newdemo2_playing())
@@ -580,20 +592,8 @@ int HandleDemoKey(int key)
 					newdemo_stop_playback();
 			}
 			break;
-		case KEY_UP:
-			Newdemo_vcr_state = ND_STATE_PLAYBACK;
-			break;
-		case KEY_DOWN:
-			Newdemo_vcr_state = ND_STATE_PAUSED;
-			break;
-		case KEY_LEFT:
-			newdemo_single_frame_time = GameTime64;
-			Newdemo_vcr_state = ND_STATE_ONEFRAMEBACKWARD;
-			break;
-		case KEY_RIGHT:
-			newdemo_single_frame_time = GameTime64;
-			Newdemo_vcr_state = ND_STATE_ONEFRAMEFORWARD;
-			break;
+		// Plain arrow keys (play / pause, frame steps) are not fixed demo keys any more: they are flight keys in free flight.
+		// Demo play / pause, fast forward and rewind are the pilot's own binds (Controls > Observer controls).
 		case KEY_CTRLED + KEY_RIGHT:
 			newdemo_goto_end(0);
 			break;
@@ -1805,25 +1805,6 @@ static int frametime_code(unsigned char ch)
 	return 1;
 }
 
-// Typing "byebyemonkey" toggles the chase camera. Single player only; not a cheat: no cheat flag, score kept.
-static int chasecam_code(unsigned char ch)
-{
-	static const char code[] = "byebyemonkey";
-	enum { len = sizeof(code) - 1 };
-	static char buf[len];
-
-	if (Game_mode & GM_MULTI)
-		return 0;
-	memmove(buf, buf + 1, len - 1);
-	buf[len - 1] = ch;
-	if (d_strnicmp(buf, code, len) != 0)
-		return 0;
-
-	memset(buf, 0, len);
-	chasecam_toggle();
-	return 1;
-}
-
 int FinalCheats(unsigned char ch)
 {
 	static char cheat_buffer[CHEAT_MAX_LEN] = "AAAAAAAAAAAAAAA";
@@ -2270,6 +2251,11 @@ int ReadControls(d_event *event)
 	if (event->type == EVENT_KEY_COMMAND)
 	{
 		key = event_key_get(event);
+		if (key == KEY_F4 && (Newdemo_state == ND_STATE_PLAYBACK || is_observer()))
+		{
+		    observer_xray_toggle(); // F4: player outline on / off
+		    return 1;
+		}
 
 		if (DefiningMarkerMessage)
 		{
@@ -2301,7 +2287,7 @@ int ReadControls(d_event *event)
 		{
 			if (newdemo2_handle_observer_key(key))
 				return 1;
-			if (newdemo2_handle_observer_action((newdemo2_observer_flying() && kconfig_key_is_flight(event)) ? 0 : kconfig_observer_action(event)))
+			if (newdemo2_handle_observer_action(demo_observer_action(event)))
 				return 1;
 			if (frametime_code(key_ascii())) return 1;
 			if (HandleDemoKey(key))
@@ -2315,7 +2301,6 @@ int ReadControls(d_event *event)
 		{
 			unsigned char ch = key_ascii(); // read once: key_ascii() consumes the char, so a second read starved the cheat codes
 			if (frametime_code(ch)) return 1;
-			if (chasecam_code(ch)) return 1;
 			if (FinalCheats(ch)) return 1;
 			if (HandleSystemKey(key))
 			{
@@ -2340,7 +2325,7 @@ int ReadControls(d_event *event)
 		return 1;
 
 	if (event->type != EVENT_KEY_COMMAND && Newdemo_state == ND_STATE_PLAYBACK &&
-		newdemo2_handle_observer_action((newdemo2_observer_flying() && kconfig_key_is_flight(event)) ? 0 : kconfig_observer_action(event)))
+		newdemo2_handle_observer_action(demo_observer_action(event)))
 		return 1;
 
 	int should_read_controls;

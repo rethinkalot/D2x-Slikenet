@@ -102,17 +102,36 @@ int	N_render_segs;
 
 fix Render_zoom = 0x9000;					//the player's zoom factor
 
-// FOV slider: single player and co-op get the full range. Every other multiplayer mode
-// (anarchy, team, CTF, hoard, bounty...) is capped at 110, so nobody sees much wider than the rest.
-#define GAME_FOV_ANARCHY_MAX 110
+// FOV slider: VR players get 90 to 120; everyone else on a 16:9 screen 90 to 100, in every game mode. A screen wider than 16:9
+// (21:9, 32:9, -uw) has no slider and plays at 90: it already shows more at the sides, so nobody sees much wider than the rest.
+#define GAME_FOV_MAX 100
+#define GAME_FOV_MAX_VR 120
+extern int vrsys_active(void);
+static int game_fov_is_vr(void)
+{
+	return GameArg.SysOpenVR || vrsys_active();
+}
+
+int game_fov_available(void)
+{
+	float aspect = 16.0f / 9.0f;
+	if (game_fov_is_vr())
+		return 1;
+	if (grd_curscreen && grd_curscreen->sc_w > 0 && grd_curscreen->sc_h > 0)
+		aspect = (float)grd_curscreen->sc_w / (float)grd_curscreen->sc_h;
+	return !(GameArg.GfxUltraWide || aspect > 1.85f);
+}
+
 int game_fov_max(void)
 {
-	return ((Game_mode & GM_MULTI) && !(Game_mode & GM_MULTI_COOP)) ? GAME_FOV_ANARCHY_MAX : 120;
+	return game_fov_is_vr() ? GAME_FOV_MAX_VR : GAME_FOV_MAX;
 }
 
 int game_fov(void)
 {
-	return GameCfg.FOV > game_fov_max() ? game_fov_max() : GameCfg.FOV;
+	if (!game_fov_available())
+		return 90;
+	return GameCfg.FOV > game_fov_max() ? game_fov_max() : (GameCfg.FOV < 90 ? 90 : GameCfg.FOV);
 }
 
 // Horizontal FOV (Graphics menu) -> zoom, the same math as the raytracer: vertical FOV from the
@@ -122,7 +141,7 @@ static fix render_fov_zoom(void)
 	float aspect = 16.0f / 9.0f, h, v;
 	if (grd_curscreen && grd_curscreen->sc_w > 0 && grd_curscreen->sc_h > 0)
 		aspect = (float)grd_curscreen->sc_w / (float)grd_curscreen->sc_h;
-	if (GameArg.GfxUltraWide)
+	if (GameArg.GfxUltraWide || aspect > 1.85f) // -uw, or any screen wider than 16:9 (21:9 and up): automatic
 		aspect = 16.0f / 9.0f; // the vertical view stays what 16:9 gives (stock), so a wider screen shows more at the sides, as in Redux
 	h = (float)game_fov() * 3.14159265f / 180.0f;
 	v = 2.0f * atanf(tanf(h * 0.5f) / aspect);
@@ -346,7 +365,7 @@ void render_face(int segnum, int sidenum, int nv, int *vp, int tmap1, int tmap2,
 			dyn_light[i].r = dyn_light[i].g = dyn_light[i].b = fixmul(flash_scale,uvl_copy[i].l);
 		else if (Control_center_destroyed)	//make lights flash
 		{
-			if (PlayerCfg.DynLightColor) // let the mine glow red a little
+			if (enhanced_lighting_effects_on()) // let the mine glow red a little (lights on only)
 			{
 				dyn_light[i].r = fixmul(flash_scale>=f0_5*1.5?flash_scale:f0_5*1.5,uvl_copy[i].l);
 				dyn_light[i].g = dyn_light[i].b = fixmul(flash_scale,uvl_copy[i].l);
@@ -1823,14 +1842,16 @@ void render_frame(fix eye_offset, int window_num)
 
 #ifdef OGL
 	if (window_num == 0 && VR_eye_pass <= 1)
-		ogl_particles_update((double)GameTime64 / 65536.0); // Enhanced Explosions move on (once per frame)
+		ogl_particles_update(shieldfx_particle_time()); // Enhanced Explosions move on (once per frame)
 	ogl_fx_vr_eye = window_num == 0 ? VR_eye_pass : 0; // VR eyes: lighter HDR targets
 	ogl_fx_scene_begin(); // HDR target and per-pixel lights for this view (ogl_fx)
 #endif
 	render_mine(start_seg_num, eye_offset, window_num);
 
 #ifdef OGL
+	observer_xray_draw(); // observers and demo playback: outline of ships behind walls (before the particles, so the glows and flames draw over it)
 	ogl_particles_draw(); // Enhanced Explosions: sparks, embers, smoke, heat shimmer
+	{ extern void ogl_particles_draw_thru(void); ogl_particles_draw_thru(); } // the observer outline's hit sparks, through walls
 #endif
 
 #ifdef OGL

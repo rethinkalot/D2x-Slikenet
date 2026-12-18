@@ -135,6 +135,8 @@ typedef struct Arg
 	int GameLogTimeStamp;
 	int GameLogSplit;
 	int DemoLog;
+	int FpsLog; // -fpslog: frame time log (see game.c)
+	int HudLog; // -hudlog: the HUD bitmaps drawn, by PIG index (gauges.c)
 } Arg;
 
 extern struct Arg GameArg;

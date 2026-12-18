@@ -1,0 +1,35 @@
+/* Version defines */
+
+#ifndef _VERS_ID
+#define _VERS_ID
+
+#define __stringize2(X)	#X
+#define __stringize(X)	__stringize2(X)
+
+#define DXX_VERSION_MAJOR __stringize(DXX_VERSION_MAJORi)
+#define DXX_VERSION_MINOR __stringize(DXX_VERSION_MINORi)
+#define DXX_VERSION_MICRO __stringize(DXX_VERSION_MICROi)
+
+#if DXX_VERSION_MICROi
+#define RH_VERSION DXX_VERSION_MAJOR "." DXX_VERSION_MINOR "." DXX_VERSION_MICRO
+#else
+#define RH_VERSION DXX_VERSION_MAJOR "." DXX_VERSION_MINOR
+#endif
+
+#define D2XMAJOR __stringize(DXX_VERSION_MAJORi)
+#define D2XMINOR __stringize(DXX_VERSION_MINORi)
+#define D2XMICRO __stringize(DXX_VERSION_MICROi)
+
+#define BASED_VERSION "Full Version v1.2"
+#define VERSION D2XMAJOR "." D2XMINOR "." D2XMICRO
+// Test build number at the end of the version text (main menu bottom, window title, log).
+// Display only: the network version stays DXX_VERSION_*. Same number in all four builds
+// (D1/D2 SLikeNet, D1/D2 raytracer); raise by 0.1 for each test build.
+#define D2S_BUILD "1.1"
+#define DESCENT_VERSION "D2x SLikeNet " D2S_BUILD
+// Window title (the title bar, not the red menu text)
+#define DESCENT_WINDOW_TITLE "D2x-SLikeNet1.1"
+
+extern const char g_descent_build_datetime[21];
+
+#endif /* _VERS_ID */

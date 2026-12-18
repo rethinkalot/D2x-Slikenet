@@ -26,6 +26,7 @@ int xmodel_show_if_loaded(enum xmodel_type type, int modelnum, vms_vector *pos, 
 int xmodel_exists(enum xmodel_type type, int modelnum);
 int xmodel_engine_points(int modelnum, float out[2][4]);
 int xmodel_fan_points(int modelnum, float out[2][4]);
+int xmodel_ship_ray(int modelnum, vms_vector *pos, vms_matrix *orient, vms_vector *from, vms_vector *dir, fix len, vms_vector *out);
 
 #ifdef __cplusplus
 }

@@ -31,6 +31,7 @@ typedef struct Cfg
 	int ReverseStereo;
 	int OrigTrackOrder;
 	int MusicType;
+	int NetHostPort, NetMyPort, SlikenetOnly; // last used game ports and the host SLikeNet only box (descent.cfg)
 	int CMLevelMusicPlayOrder;
 	int CMLevelMusicTrack[2];
 	char CMLevelMusicPath[PATH_MAX+1];

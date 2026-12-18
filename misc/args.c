@@ -129,7 +129,7 @@ void ReadCmdArgs(void)
 	GameArg.SysShowCmdHelp 		= (FindArg( "-help" ) || FindArg( "-h" ) || FindArg( "-?" ) || FindArg( "?" ));
 	GameArg.SysUseNiceFPS 		= !FindArg("-nonicefps");
 
-	GameArg.SysMaxFPS = get_int_arg("-maxfps", MAXIMUM_FPS);
+	GameArg.SysMaxFPS = get_int_arg("-maxfps", MAXIMUM_FPS < 180 ? MAXIMUM_FPS : 180);
 	if (GameArg.SysMaxFPS <= 0 || GameArg.SysMaxFPS > MAXIMUM_FPS)
 		GameArg.SysMaxFPS = MAXIMUM_FPS;
 
@@ -138,13 +138,13 @@ void ReadCmdArgs(void)
 	if (GameArg.SysHogDir == NULL)
 		GameArg.SysNoHogDir = FindArg("-nohogdir");
 
-	GameArg.SysUsePlayersDir 	= FindArg("-use_players_dir");
+	GameArg.SysUsePlayersDir 	= 1; /* baked default: same as -use_players_dir */
 	GameArg.SysLowMem 		= FindArg("-lowmem");
 	GameArg.SysPilot 		= get_str_arg("-pilot", NULL);
 	GameArg.SysWindow 		= FindArg("-window");
 	GameArg.SysNoBorders 		= FindArg("-noborders");
 	GameArg.SysNoMovies 		= FindArg("-nomovies");
-	GameArg.SysNoTitles 		= FindArg("-notitles");
+	GameArg.SysNoTitles 		= !FindArg("-titles"); /* default: no intro titles */
 	GameArg.SysOpenVR 		= FindArg("-OpenVR");
 	GameArg.SysAutoDemo 		= FindArg("-autodemo");
 
@@ -153,7 +153,7 @@ void ReadCmdArgs(void)
 	GameArg.CtlNoCursor 		= FindArg("-nocursor");
 	GameArg.CtlNoMouse 		= FindArg("-nomouse");
 	GameArg.CtlNoJoystick 		= FindArg("-nojoystick");
-	GameArg.CtlNoStickyKeys		= FindArg("-nostickykeys");
+	GameArg.CtlNoStickyKeys		= !FindArg("-stickykeys"); /* default: no sticky keys */
 	if (GameArg.CtlNoStickyKeys) // Must happen before SDL_Init!
 		SDL_putenv("SDL_DISABLE_LOCK_KEYS=1");
 	else
@@ -181,7 +181,7 @@ void ReadCmdArgs(void)
 #ifdef OGL
 	// OpenGL Options
 
-	GameArg.OglFixedFont 		= FindArg("-gl_fixedfont");
+	GameArg.OglFixedFont 		= 1; /* baked default: same as -gl_fixedfont */
 #endif
 
 	// Multiplayer Options
@@ -214,7 +214,7 @@ void ReadCmdArgs(void)
 
 	GameArg.DbgVerboseGiven = (FindArg("-verbose") != 0);
 
-	GameArg.DbgSafelog 		= FindArg("-safelog");
+	GameArg.DbgSafelog 		= 1; /* baked default: same as -safelog */
 	GameArg.DbgNoRun 		= FindArg("-norun");
 	GameArg.DbgRenderStats 		= FindArg("-renderstats");
 	GameArg.DbgAltTex 		= get_str_arg("-text", NULL);
@@ -235,30 +235,30 @@ void ReadCmdArgs(void)
 	GameArg.DbgGlDebug 		= FindArg("-gldebug");
 	GameArg.GfxNoHdr 		= FindArg("-nohdr");
 	GameArg.GfxNoPpl 		= FindArg("-noppl");
-	GameArg.GfxNoBlastSmoke 	= FindArg("-noblastsmoke");
-	GameArg.GfxBloom 		= get_int_arg("-bloom", 30);
+	GameArg.GfxNoBlastSmoke 	= 1; /* baked default: same as -noblastsmoke */
+	GameArg.GfxBloom 		= get_int_arg("-bloom", 50);
 	if (GameArg.GfxBloom < 0) GameArg.GfxBloom = 0;
 	if (GameArg.GfxBloom > 400) GameArg.GfxBloom = 400;
 	GameArg.GfxBountyGlow 		= get_int_arg("-bountyglow", 35);
 	if (GameArg.GfxBountyGlow < 0) GameArg.GfxBountyGlow = 0;
 	if (GameArg.GfxBountyGlow > 100) GameArg.GfxBountyGlow = 100;
-	GameArg.GfxNoBump 		= FindArg("-nobump");
-	GameArg.GfxNoFxaa 		= FindArg("-nofxaa");
+	GameArg.GfxNoBump 		= 1; /* baked default: same as -nobump (1.2 builds) */
+	GameArg.GfxNoFxaa 		= 1; /* baked default: same as -nofxaa */
 	GameArg.GfxNoLinear 		= FindArg("-nolinear");
 	GameArg.GfxGrade 		= get_int_arg("-grade", 20);
 	if (GameArg.GfxGrade < 0) GameArg.GfxGrade = 0;
 	if (GameArg.GfxGrade > 100) GameArg.GfxGrade = 100;
-	GameArg.GfxSpec 		= get_int_arg("-spec", 100);
+	GameArg.GfxSpec 		= get_int_arg("-spec", 60);
 	if (GameArg.GfxSpec < 0) GameArg.GfxSpec = 0;
 	if (GameArg.GfxSpec > 300) GameArg.GfxSpec = 300;
 	GameArg.GfxNoSoft 		= FindArg("-nosoft");
-	GameArg.GfxShotLight 		= get_int_arg("-shotlight", 30);
+	GameArg.GfxShotLight 		= get_int_arg("-shotlight", 60);
 	if (GameArg.GfxShotLight < 0) GameArg.GfxShotLight = 0;
 	if (GameArg.GfxShotLight > 400) GameArg.GfxShotLight = 400;
 	GameArg.GfxLampGlow 		= get_int_arg("-lampglow", 10);
 	if (GameArg.GfxLampGlow < 0) GameArg.GfxLampGlow = 0;
 	if (GameArg.GfxLampGlow > 200) GameArg.GfxLampGlow = 200;
-	GameArg.GfxLaserCore 		= get_int_arg("-lasercore", 100);
+	GameArg.GfxLaserCore 		= get_int_arg("-lasercore", 150);
 	if (GameArg.GfxLaserCore < 0) GameArg.GfxLaserCore = 0;
 	if (GameArg.GfxLaserCore > 300) GameArg.GfxLaserCore = 300;
 	GameArg.GfxVRLights 		= get_int_arg("-vrlights", 40);
@@ -276,7 +276,7 @@ void ReadCmdArgs(void)
 	GameArg.GfxSoftFade 		= get_int_arg("-softfade", 0);
 	if (GameArg.GfxSoftFade < 0) GameArg.GfxSoftFade = 0;
 	if (GameArg.GfxSoftFade > 200) GameArg.GfxSoftFade = 200;
-	GameArg.GfxOffBlast 		= get_int_arg("-offblast", 300);
+	GameArg.GfxOffBlast 		= get_int_arg("-offblast", 200);
 	if (GameArg.GfxOffBlast < 20) GameArg.GfxOffBlast = 20;
 	if (GameArg.GfxOffBlast > 500) GameArg.GfxOffBlast = 500;
 	GameArg.GfxOffReach 		= get_int_arg("-offreach", 160);
@@ -300,7 +300,7 @@ void ReadCmdArgs(void)
 	GameArg.GfxLavaGlow 		= get_int_arg("-lavaglow", 35);
 	if (GameArg.GfxLavaGlow < 0) GameArg.GfxLavaGlow = 0;
 	if (GameArg.GfxLavaGlow > 200) GameArg.GfxLavaGlow = 200;
-	GameArg.GfxShotRadius 		= get_int_arg("-shotradius", 35);
+	GameArg.GfxShotRadius 		= get_int_arg("-shotradius", 20);
 	if (GameArg.GfxShotRadius < 0) GameArg.GfxShotRadius = 0;
 	if (GameArg.GfxShotRadius > 400) GameArg.GfxShotRadius = 400;
 	GameArg.GfxAreaLight 		= get_int_arg("-arealight", 115);
@@ -311,11 +311,13 @@ void ReadCmdArgs(void)
 	GameArg.DbgSdlASyncBlit = FindArg("-asyncblit");
 #endif
 
-	GameArg.LogNetTraffic 		= FindArg("-netlog");
+	GameArg.LogNetTraffic 		= !FindArg("-nonetlog"); /* baked default: the network log is on (-nonetlog turns it off), as in D1 */
 
 	GameArg.GameLogTimeStamp	= FindArg("-gamelog_timestamp");
 	GameArg.GameLogSplit		= FindArg("-gamelog_split");
-	GameArg.DemoLog		= FindArg("-demolog");
+	GameArg.DemoLog		= 1; /* baked default: same as -demolog */
+	GameArg.FpsLog		= !FindArg("-nofpslog"); /* baked default: the frame log is on (-nofpslog turns it off) */
+	GameArg.HudLog		= FindArg("-hudlog");
 }
 
 void args_exit(void)

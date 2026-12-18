@@ -983,13 +983,13 @@ void object_glow_reset(void)
 // "Allow Colored Dynamic Lighting") also turns HDR off for everyone (ogl_fx.c)
 int ogl_fx_enhanced_allowed(void)
 {
-	return !(Game_mode & GM_MULTI) || Newdemo_state == ND_STATE_PLAYBACK || Netgame.AllowColoredLighting; // a demo has no host switches
+	return 1; // always allowed: the old host flag (coloured dynamic lighting) is kept off and no longer gates Enhanced Lighting
 }
 
 int enhanced_lighting_effects_on(void)
 {
 #ifdef OGL
-	return PlayerCfg.DynLightColor && GameCfg.Hdr && !GameArg.GfxNoHdr && ogl_fx_enhanced_allowed();
+	return GameCfg.Hdr && !GameArg.GfxNoHdr && ogl_fx_enhanced_allowed();
 #else
 	return 0;
 #endif
@@ -1196,10 +1196,7 @@ g3s_lrgb compute_light_emission(int objnum)
 
 	lemission.r = lemission.g = lemission.b = light_intensity;
 
-	if (!PlayerCfg.DynLightColor) // colored lights not desired so use intensity only OR no intensity (== no light == no color) at all
-		return grey_tinted(obj, lemission);
-
-	if(Game_mode & GM_MULTI && Newdemo_state != ND_STATE_PLAYBACK && ! Netgame.AllowColoredLighting)
+	if (!enhanced_lighting_effects_on()) // colored lights not desired so use intensity only OR no intensity (== no light == no color) at all
 		return grey_tinted(obj, lemission);
 
 	switch (obj->type) // find out if given object should cast colored light and compute if so
@@ -1455,6 +1452,8 @@ g3s_lrgb compute_object_light(object *obj,vms_vector *rotated_pnt)
 	fix mlight;
 	g3s_point objpnt;
 	int objnum = obj-Objects;
+	// the observer camera (the demo view) is a copy outside the object list: no per-object smoothing slot for it
+	const int own = obj >= Objects && obj < Objects + MAX_OBJECTS;
 
 	if (!rotated_pnt)
 	{
@@ -1466,7 +1465,7 @@ g3s_lrgb compute_object_light(object *obj,vms_vector *rotated_pnt)
 	light.r = light.g = light.b = Segment2s[obj->segnum].static_light;
 
 	//Now, maybe return different value to smooth transitions
-	if (!reset_lighting_hack && object_sig[objnum] == obj->signature)
+	if (own && !reset_lighting_hack && object_sig[objnum] == obj->signature)
 	{
 		fix frame_delta;
 		g3s_lrgb delta_light;
@@ -1498,7 +1497,7 @@ g3s_lrgb compute_object_light(object *obj,vms_vector *rotated_pnt)
 		}
 
 	}
-	else //new object, initialize 
+	else if (own) //new object, initialize 
 	{
 		object_sig[objnum] = obj->signature;
 		object_light[objnum].r = light.r;
