@@ -208,6 +208,7 @@ fix64 newdemo_single_frame_time;
 
 // A demo observer bind for this key press. In free flight a key that is also a flight control flies; only changing players
 // (and, with Ctrl held, the demo keys: see newdemo2_observer_flying) still work on such a key.
+extern int newdemo2_obs_keys(void); // newdemo2.c
 static int demo_observer_action(d_event *event)
 {
     int action = kconfig_observer_action(event);
@@ -2285,6 +2286,11 @@ int ReadControls(d_event *event)
 		}
 		else if (Newdemo_state == ND_STATE_PLAYBACK )
 		{
+            // free flight: Down pauses, as in the classic demo controls (Up stays a flight bind)
+            if (newdemo2_observer_flying() && newdemo2_obs_keys() && key == KEY_DOWN && demo_observer_action(event) == OBSERVER_CONTROL_NONE) {
+                Newdemo_vcr_state = ND_STATE_PAUSED;
+                return 1;
+            }
 			if (newdemo2_handle_observer_key(key))
 				return 1;
 			if (newdemo2_handle_observer_action(demo_observer_action(event)))

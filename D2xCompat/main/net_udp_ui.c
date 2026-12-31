@@ -1831,7 +1831,7 @@ int net_udp_show_game_info()
 	info+=sprintf (info,"\nGame Mode: %s",gamemode < (sizeof(GMNames) / sizeof(GMNames[0])) ? GMNames[gamemode] : "INVALID");
 	info+=sprintf (info,"\nPlayers: %i/%i",netgame->numplayers,netgame->max_numplayers);
 
-	c=nm_messagebox1("WELCOME", (int (*)(newmenu *, d_event *, void *))show_game_info_handler, netgame, 3, "JOIN GAME", "OBSERVE", "GAME INFO", rinfo);
+	c=nm_messagebox1("WELCOME", (int (*)(newmenu *, d_event *, void *))show_game_info_handler, netgame, 3, "JOIN GAME", "OBSERVE", "GAME INFO", "%s", rinfo);
 
 	if (c==0)
 		return 1;
@@ -2340,6 +2340,12 @@ int net_udp_do_join_game(ubyte join_as_obs)
 		!HoardEquipped())
 	{
 		nm_messagebox(TXT_SORRY, 1, TXT_OK, "Hoard data (hoard.ham) is not installed. You cannot join this game.");
+		return 0;
+	}
+
+	if (Netgame.levelnum == 0 || Netgame.levelnum > Last_level || Netgame.levelnum < Last_secret_level)
+	{
+		nm_messagebox(NULL, 1, TXT_OK, TXT_NETLEVEL_NMATCH);
 		return 0;
 	}
 

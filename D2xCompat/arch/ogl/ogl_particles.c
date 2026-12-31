@@ -48,6 +48,13 @@ static pt_particle pt[PT_MAX];
 static int pt_n;
 static pt_heat pt_heats[PT_HEAT_MAX];
 static int pt_nheat;
+#define PT_RING_MAX 12
+static pt_heat pt_rings[PT_RING_MAX]; /* shockwave rings: a place, the widest radius, an age */
+static float pt_ring_col[PT_RING_MAX][3];
+static int pt_nring;
+#define PT_HIT_MAX 24
+static struct { float p[3], size, life, age, seed; } pt_goos[PT_HIT_MAX]; /* fusion wall hits */
+static int pt_ngoo;
 static int pt_nlava;              /* lava faces seen lately (lava smoke, below) */
 static double pt_last = -1;
 static unsigned pt_seed = 0x2545F491u;
@@ -99,11 +106,37 @@ static pt_particle *pt_new(void)
 
 void ogl_particles_clear(void)
 {
-	pt_n = pt_nheat = 0;
+	pt_n = pt_nheat = pt_nring = pt_ngoo = 0;
 	pt_nlava = 0;
 }
 
 int ogl_particles_quiet;
+
+void ogl_particles_ring(const float pos[3], float radius, float life, const float color[3])
+{
+	pt_heat *r;
+	if (!ogl_particles_enabled() || radius <= 0 || pt_nring >= PT_RING_MAX)
+		return;
+	memcpy(pt_ring_col[pt_nring], color, sizeof(pt_ring_col[0]));
+	r = &pt_rings[pt_nring++];
+	memcpy(r->p, pos, sizeof(r->p));
+	r->radius = radius;
+	r->age = 0;
+	r->life = life;
+}
+
+void ogl_particles_fusion_hit(const float pos[3], float size, float life)
+{
+	if (!ogl_particles_enabled() || size <= 0 || life <= 0 || pt_ngoo >= PT_HIT_MAX)
+		return;
+	memcpy(pt_goos[pt_ngoo].p, pos, sizeof(pt_goos[0].p));
+	pt_goos[pt_ngoo].size = size;
+	pt_goos[pt_ngoo].life = life;
+	pt_goos[pt_ngoo].age = 0;
+	pt_goos[pt_ngoo].seed = pt_range(0, 1);
+	pt_ngoo++;
+}
+
 
 /* engine glows: made while the ships are drawn, shown and forgotten by the next ogl_particles_draw */
 #define PT_ENGINE_MAX 128
@@ -558,6 +591,27 @@ void ogl_particles_update(double now)
 		i++;
 	}
 	pt_lava_emit(dt);
+	for (i = 0; i < pt_ngoo; )
+	{
+		pt_goos[i].age += dt;
+		if (pt_goos[i].age >= pt_goos[i].life)
+		{
+			pt_goos[i] = pt_goos[--pt_ngoo];
+			continue;
+		}
+		i++;
+	}
+	for (i = 0; i < pt_nring; )
+	{
+		pt_rings[i].age += dt;
+		if (pt_rings[i].age >= pt_rings[i].life)
+		{
+			pt_rings[i] = pt_rings[--pt_nring];
+			memcpy(pt_ring_col[i], pt_ring_col[pt_nring], sizeof(pt_ring_col[0]));
+			continue;
+		}
+		i++;
+	}
 	for (i = 0; i < pt_nheat; )
 	{
 		pt_heats[i].age += dt;
@@ -605,6 +659,87 @@ static const char *pt_fs =
 	"    float across = 1.0 - abs(v_uv.y * 2.0 - 1.0);\n"
 	"    float along = smoothstep(0.0, 0.25, v_uv.x) * smoothstep(1.0, 0.6, v_uv.x);\n"
 	"    o = vec4(v_col.rgb * (across * across * along), 0.0);\n"
+	"  } else if (v_kind > 4.5) {\n"
+	/* the fusion wall hit, facing the eye (col: r its age 0..1, g a seed): ten stages blended one into the next.
+	 * Lengths are in explosion sizes; the quad reaches 0.7 of one each way */
+	"    vec2 d = (v_uv * 2.0 - 1.0) * 0.7;\n"
+	"    float f = clamp(v_col.r, 0.0, 0.999) * 10.0, seed = v_col.g * 31.0;\n"
+	"    int i = int(f), j = min(i + 1, 9);\n"
+	"    float k = fract(f);\n"
+	/* rim: radius, width, strength, purple (0 grey), broken */
+	"    const float R[10] = float[10](0.12, 0.19, 0.20, 0.24, 0.23, 0.28, 0.29, 0.29, 0.30, 0.56);\n"
+	"    const float W[10] = float[10](0.022, 0.028, 0.016, 0.020, 0.012, 0.034, 0.024, 0.024, 0.018, 0.022);\n"
+	"    const float A[10] = float[10](0.75, 0.70, 0.80, 0.80, 0.85, 1.00, 0.65, 0.80, 0.25, 0.90);\n"
+	"    const float P[10] = float[10](0.20, 0.25, 0.10, 0.15, 0.90, 1.00, 0.35, 0.60, 0.20, 1.00);\n"
+	"    const float G[10] = float[10](0.10, 0.10, 0.15, 0.50, 0.50, 0.05, 0.25, 0.55, 0.65, 0.42);\n"
+	/* core: radius, strength, white; pale: how full the bubble is */
+	"    const float C[10] = float[10](0.095, 0.155, 0.095, 0.075, 0.070, 0.270, 0.260, 0.110, 0.060, 0.010);\n"
+	"    const float CA[10] = float[10](1.00, 1.00, 0.90, 0.90, 0.70, 0.95, 0.45, 0.75, 0.15, 0.00);\n"
+	"    const float CW[10] = float[10](0.00, 0.20, 0.10, 0.10, 0.20, 0.85, 0.90, 0.50, 0.90, 0.00);\n"
+	"    const float F[10] = float[10](0.00, 0.00, 0.25, 0.00, 0.00, 0.30, 0.40, 0.10, 0.00, 0.00);\n"
+	"    float r = length(d);\n"
+	"    vec2 a = d / max(r, 0.001);\n"
+	"    float rag = (noise(a * 7.0 + seed) - 0.5) * 0.10 + (noise(a * 19.0 - seed + f) - 0.5) * 0.07;\n"
+	"    float rr = r * (1.0 + rag);\n"
+	"    vec3 violet = vec3(0.45, 0.10, 0.75), lilac = vec3(0.68, 0.50, 1.0), grey = vec3(0.55, 0.53, 0.62);\n"
+	"    float x = (rr - mix(R[i], R[j], k)) / mix(W[i], W[j], k);\n"
+	"    float gap = mix(G[i], G[j], k);\n"
+	"    float n = 0.65 * noise(a * 4.0 + seed * 2.0 + f * 0.35) + 0.35 * noise(a * 11.0 + seed);\n"
+	"    float rim = exp(-x * x) * mix(A[i], A[j], k) * smoothstep(gap - 0.12, gap + 0.12, n);\n"
+	"    vec3 rimc = mix(grey, violet, mix(P[i], P[j], k));\n"
+	"    rimc = mix(rimc, lilac, noise(d * 40.0 + seed) * 0.5);\n"
+	"    float cr = mix(C[i], C[j], k);\n"
+	"    float cn = r + (noise(d * 22.0 + seed + f * 0.6) - 0.5) * 0.06;\n"
+	"    float core = (1.0 - smoothstep(cr * 0.55, cr * 1.15, cn)) * mix(CA[i], CA[j], k);\n"
+	"    float speck = smoothstep(0.55, 0.75, noise(d * 28.0 - seed + f * 0.8));\n"
+	"    vec3 corec = mix(mix(violet, lilac, 1.0 - smoothstep(0.0, cr, r)), vec3(0.97, 0.95, 1.0), mix(CW[i], CW[j], k));\n"
+	"    corec = mix(corec, violet, speck * 0.75);\n"
+	"    float fill = mix(F[i], F[j], k) * (1.0 - smoothstep(mix(R[i], R[j], k) - 0.03, mix(R[i], R[j], k), rr)) * (0.4 + noise(d * 18.0 + seed + f));\n"
+	"    vec3 fillc = mix(vec3(0.93, 0.92, 0.97), violet, speck * 0.6);\n"
+	/* the spiky grey fringe of the first two stages */
+	"    float spikes = pow(noise(a * 16.0 + seed), 3.0) * (1.0 - smoothstep(1.0, 2.5, f));\n"
+	"    float x2 = (r - mix(R[i], R[j], k) - 0.015) / 0.025;\n"
+	"    float sp = exp(-x2 * x2) * spikes * 1.6;\n"
+	"    float al = clamp(fill, 0.0, 1.0);\n"
+	"    vec3 c = fillc;\n"
+	"    float s = clamp(sp, 0.0, 1.0);\n"
+	"    c = mix(c, grey, s / max(s + al * (1.0 - s), 0.001)); al = s + al * (1.0 - s);\n"
+	"    rim = clamp(rim, 0.0, 1.0);\n"
+	/* a faint glow round the rim and the core, only as strong as the part it belongs to */
+	"    float hr = exp(-x * x / 16.0) * mix(A[i], A[j], k) * smoothstep(gap - 0.12, gap + 0.12, n) * 0.18;\n"
+	"    float hc = exp(-r * r / max(cr * cr * 3.0, 0.0001)) * mix(CA[i], CA[j], k) * 0.15;\n"
+	"    float h = hr + hc * (1.0 - hr);\n"
+	"    c = mix(c, violet * 1.4, h / max(h + al * (1.0 - h), 0.001)); al = h + al * (1.0 - h);\n"
+	"    corec *= 1.2; rimc *= 1.2;\n"
+	"    c = mix(c, corec, clamp(core / max(core + al * (1.0 - core), 0.001), 0.0, 1.0)); al = core + al * (1.0 - core);\n"
+	"    c = mix(c, rimc, rim / max(rim + al * (1.0 - rim), 0.001)); al = rim + al * (1.0 - rim);\n"
+	"    al *= 1.0 - smoothstep(0.9, 1.0, v_col.r);\n"
+	"    if (al < 0.01) discard;\n"
+	"    o = vec4(c, al);\n"
+	"  } else if (v_kind > 3.5) {\n"
+	/* a shockwave ring: a soft band at the rim, orange outside and pale inside, hazy and a little uneven */
+	"    vec2 d = v_uv * 2.0 - 1.0;\n"
+	"    float r = length(d);\n"
+	"    if (r >= 1.0) discard;\n"
+	"    float x = (r - 0.82) / 0.09;\n"
+	"    float band = exp(-x * x) + 0.12 * smoothstep(0.45, 0.82, r) * step(r, 0.82);\n"
+	"    band *= 0.8 + 0.4 * noise(v_uv * 24.0);\n"
+	"    bool warm = v_col.r > v_col.b;\n"
+	"    vec3 inner = warm ? vec3(0.95, 0.82, 0.48) : mix(v_col.rgb, vec3(0.85, 0.9, 0.85), 0.75);\n"
+	"    if (warm) inner = vec3(0.89, 0.80, 0.67);\n"
+	"    vec3 c = mix(inner, warm ? vec3(1.0, 0.48, 0.14) : v_col.rgb, smoothstep(0.76, 0.93, r));\n"
+	/* inside the big ring: faint wavy streaks running out from the middle (v_col.g is the ring's age here) */
+	"    if (warm && r < 0.78) {\n"
+	"      vec2 a = d / max(r, 0.001);\n"
+	"      float bend = (noise(a * 2.5 + r * 5.0 - v_col.g * 2.0) - 0.5) * 0.55;\n"
+	"      vec2 b = mat2(cos(bend), sin(bend), -sin(bend), cos(bend)) * a;\n"
+	"      float ray = noise(b * 9.0 + 4.0);\n"
+	"      float s = smoothstep(0.52, 0.85, ray) * smoothstep(0.18, 0.48, r) * (1.0 - smoothstep(0.58, 0.78, r)) * 0.55;\n"
+	"      c = mix(c, vec3(0.62, 0.28, 0.07), s / max(band + s, 0.001));\n"
+	"      band = clamp(band + s, 0.0, 1.0);\n"
+	"    }\n"
+	"    if (!warm) c = mix(vec3(0.55, 0.19, 0.52), vec3(0.99, 0.33, 0.94) * 1.3, smoothstep(0.74, 0.86, r));\n"
+	"    o = vec4(c, clamp(band * v_col.a, 0.0, 1.0));\n"
 	"  } else if (v_kind > 1.5) {\n"
 	/* an engine glow: a hot yellow core fading through orange to a deep red rim, a little ragged like a fireball */
 	"    vec2 d = v_uv * 2.0 - 1.0;\n"
@@ -735,9 +870,9 @@ void ogl_particles_draw(void)
 	GLboolean depth_on, blend_on, cull_on, dmask;
 	GLint bsrc = GL_ONE, bdst = GL_ZERO;
 	float *v, (*smoke_order)[2] = NULL;
-	int i, pass, n_smoke = 0, n_glow = 0, n_eng = 0, n_disc = 0, n_verts;
+	int i, pass, n_smoke = 0, n_glow = 0, n_eng = 0, n_disc = 0, n_ring = 0, n_goo = 0, n_verts;
 
-	if ((!ogl_particles_enabled() && !pt_neng) || (!pt_n && !pt_nheat && !pt_neng) || !pt_ready())
+	if ((!ogl_particles_enabled() && !pt_neng) || (!pt_n && !pt_nheat && !pt_nring && !pt_ngoo && !pt_neng) || !pt_ready())
 	{
 		pt_neng = 0;
 		return;
@@ -770,18 +905,18 @@ void ogl_particles_draw(void)
 		}
 	}
 
-	if (!pt_n && !pt_neng)
+	if (!pt_n && !pt_nring && !pt_ngoo && !pt_neng)
 		return;
-	if (pt_verts_cap < (pt_n + pt_neng * 2) * 60)
+	if (pt_verts_cap < (pt_n + pt_neng * 2 + PT_RING_MAX + PT_HIT_MAX) * 60)
 	{
-		float *nv = (float *)realloc(pt_verts, sizeof(float) * (pt_n + pt_neng * 2) * 60);
+		float *nv = (float *)realloc(pt_verts, sizeof(float) * (pt_n + pt_neng * 2 + PT_RING_MAX + PT_HIT_MAX) * 60);
 		if (!nv)
 		{
 			pt_neng = 0;
 			return;
 		}
 		pt_verts = nv;
-		pt_verts_cap = (pt_n + pt_neng * 2) * 60;
+		pt_verts_cap = (pt_n + pt_neng * 2 + PT_RING_MAX + PT_HIT_MAX) * 60;
 	}
 	smoke_order = (float (*)[2])malloc(sizeof(float) * 2 * (pt_n + 1));
 	if (!smoke_order)
@@ -972,6 +1107,37 @@ void ogl_particles_draw(void)
 		n_eng++;
 		}
 	}
+	/* shockwave rings, facing the eye: fast out of the blast, slowing and fading */
+	for (i = 0; i < pt_nring && !pt_thru_pass; i++)
+	{
+		float e[3], q[4][3], col[4], t = pt_rings[i].age / pt_rings[i].life;
+		float u = 1.0f - t; /* out and slowing, fading evenly to nothing */
+		float r = pt_rings[i].radius * (0.15f + 0.85f * (1.0f - u * u));
+		pt_to_view(pt_rings[i].p, e);
+		q[0][0] = e[0] - r * sx; q[0][1] = e[1] - r * sy; q[0][2] = e[2];
+		q[1][0] = e[0] + r * sx; q[1][1] = e[1] - r * sy; q[1][2] = e[2];
+		q[2][0] = e[0] + r * sx; q[2][1] = e[1] + r * sy; q[2][2] = e[2];
+		q[3][0] = e[0] - r * sx; q[3][1] = e[1] + r * sy; q[3][2] = e[2];
+		memcpy(col, pt_ring_col[i], sizeof(pt_ring_col[0]));
+		col[3] = 0.8f * (1.0f - t);
+		if (col[0] > col[2])
+			col[1] = t; /* the shader churns the flame by the ring's age */
+		v = pt_quad(v, (const float (*)[3])q, col, 4.0f);
+		n_ring++;
+	}
+	/* fusion wall hits, facing the eye */
+	for (i = 0; i < pt_ngoo && !pt_thru_pass; i++)
+	{
+		float e[3], q[4][3], col[4], r = pt_goos[i].size * 0.7f;
+		pt_to_view(pt_goos[i].p, e);
+		q[0][0] = e[0] - r * sx; q[0][1] = e[1] - r * sy; q[0][2] = e[2];
+		q[1][0] = e[0] + r * sx; q[1][1] = e[1] - r * sy; q[1][2] = e[2];
+		q[2][0] = e[0] + r * sx; q[2][1] = e[1] + r * sy; q[2][2] = e[2];
+		q[3][0] = e[0] - r * sx; q[3][1] = e[1] + r * sy; q[3][2] = e[2];
+		col[0] = pt_goos[i].age / pt_goos[i].life; col[1] = pt_goos[i].seed; col[2] = 0; col[3] = 1.0f;
+		v = pt_quad(v, (const float (*)[3])q, col, 5.0f);
+		n_goo++;
+	}
 	pt_neng = 0;
 	free(smoke_order);
 	n_verts = (int)((v - pt_verts) / 10);
@@ -1017,6 +1183,16 @@ void ogl_particles_draw(void)
 	{
 		glBlendFunc(GL_SRC_ALPHA, GL_ONE);
 		glDrawArrays(GL_TRIANGLES, (n_smoke + n_glow) * 6, n_eng * 6);
+	}
+	if (n_ring)
+	{
+		glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+		glDrawArrays(GL_TRIANGLES, (n_smoke + n_glow + n_eng + n_disc) * 6, n_ring * 6);
+	}
+	if (n_goo)
+	{
+		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+		glDrawArrays(GL_TRIANGLES, (n_smoke + n_glow + n_eng + n_disc + n_ring) * 6, n_goo * 6);
 	}
 	glBindVertexArray(0);
 	glBindBuffer(GL_ARRAY_BUFFER, (GLuint)prev_buf);

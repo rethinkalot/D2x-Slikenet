@@ -150,8 +150,14 @@ void mixdigi_convert_sound(int i)
 }
 
 // Volume 0-F1_0
+int digi_mixer_demo_scan = 0;	// 1: a demo is fast forwarding, sounds at half; 2: rewinding, at a fifth (its replayed sounds pile up)
+
+unsigned digi_channel_serials[256];	// counts the sounds begun on each channel (digiobj.c follows doors and spawns)
+
 int digi_mixer_start_sound(short soundnum, fix volume, int pan, int looping, int loop_start, int loop_end, int soundobj)
 {
+	if (digi_mixer_demo_scan)
+		volume = (volume > F1_0 ? F1_0 : volume) / (digi_mixer_demo_scan == 2 ? 5 : 2);
 	int mix_vol = fix2byte(fixmul(digi_volume, volume));
 	int mix_pan = fix2byte(pan);
 	int mix_loop = looping * -1;
@@ -169,6 +175,7 @@ int digi_mixer_start_sound(short soundnum, fix volume, int pan, int looping, int
 		return -1;
 
 	Mix_PlayChannel(channel, &(SoundChunks[soundnum]), mix_loop);
+	digi_channel_serials[channel & 255]++;
 	Mix_SetPanning(channel, 255-mix_pan, mix_pan);
 	if (volume > F1_0)
 		Mix_SetDistance(channel, 0);

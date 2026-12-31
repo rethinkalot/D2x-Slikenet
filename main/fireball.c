@@ -70,6 +70,8 @@ fix	Flash_effect=0;
 
 int	PK1=1, PK2=8;
 
+static int Ring_only[MAX_OBJECTS];	// signature + 1 of a fireball whose picture the particles replace
+
 object *object_create_explosion_sub(object *objp, short segnum, vms_vector * position, fix size, int vclip_type, fix maxdamage, fix maxdistance, fix maxforce, int parent )
 {
 	int objnum;
@@ -119,7 +121,20 @@ object *object_create_explosion_sub(object *objp, short segnum, vms_vector * pos
 					spark_size = 3.25f;
 					break;
 			}
-			ogl_particles_explosion(p, spark_size, vclip_type == VCLIP_PLAYER_HIT ? OGL_PT_IMPACT : 0, explosion_spark_tint(obj, tint) ? tint : NULL);
+			if (Explosion_weapon != FUSION_ID || vclip_type == VCLIP_PLAYER_HIT) /* a fusion wall hit throws no sparks: its own effect and glow only */
+				ogl_particles_explosion(p, spark_size, vclip_type == VCLIP_PLAYER_HIT ? OGL_PT_IMPACT : 0, explosion_spark_tint(obj, tint) ? tint : NULL);
+			if (Explosion_weapon == MEGA_ID)
+			{	// the mega missile also throws a shockwave ring
+				static const float orange[3] = { 1.0f, 0.48f, 0.14f };
+				ogl_particles_ring(p, f2fl(size) * 1.0f, 0.7f, orange);
+			}
+			if (Explosion_weapon == FUSION_ID && vclip_type != VCLIP_PLAYER_HIT && ogl_particles_enabled())
+			{
+				extern void fusion_light_pulse(const vms_vector *pos);
+				ogl_particles_fusion_hit(p, f2fl(size), f2fl(Vclip[vclip_type].play_time));
+				fusion_light_pulse(position);
+				Ring_only[objnum] = obj->signature + 1;
+			}
 		}
 	}
 #endif
@@ -483,6 +498,8 @@ object *object_create_debris(object *parent, int subobj_num)
 
 void draw_fireball(object *obj)
 {
+	if (Ring_only[obj - Objects] == obj->signature + 1)
+		return;
 	if ( obj->lifeleft > 0 )
 		draw_vclip_object(obj,obj->lifeleft,0, obj->id);
 

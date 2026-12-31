@@ -425,6 +425,7 @@ ubyte Secondary_last_was_super[MAX_SECONDARY_WEAPONS];
 
 //	------------------------------------------------------------------------------------
 //	Select a weapon, primary or secondary.
+extern int delayed_primary_autoselect_weapon_index, delayed_secondary_autoselect_weapon_index; // set when a pickup autoselect waits for the trigger
 void do_weapon_select(int weapon_num, int secondary_flag)
 {
 	int	weapon_num_save=weapon_num;
@@ -495,6 +496,11 @@ void do_weapon_select(int weapon_num, int secondary_flag)
 	}
 
 	//now actually select the weapon
+	// A weapon picked by hand cancels the autoselect that was waiting for the trigger to be released
+	if (secondary_flag)
+		delayed_secondary_autoselect_weapon_index = -1;
+	else
+		delayed_primary_autoselect_weapon_index = -1;
 	select_weapon(weapon_num, secondary_flag, 1, 1);
 }
 
@@ -767,12 +773,12 @@ int pick_up_secondary(int weapon_index,int count)
 	if (num_picked_up>1) {
 		if (!reduced_flash_wanted())
 			PALETTE_FLASH_ADD(15,15,15);
-		HUD_init_message(HM_DEFAULT, "%d %s%s",num_picked_up,SECONDARY_WEAPON_NAMES(weapon_index), TXT_SX);
+		HUD_init_message(HM_DEFAULT|HM_REDUNDANT, "%d %s%s",num_picked_up,SECONDARY_WEAPON_NAMES(weapon_index), TXT_SX);
 	}
 	else {
 		if (!reduced_flash_wanted())
 			PALETTE_FLASH_ADD(10,10,10);
-		HUD_init_message(HM_DEFAULT, "%s!",SECONDARY_WEAPON_NAMES(weapon_index));
+		HUD_init_message(HM_DEFAULT|HM_REDUNDANT, "%s!",SECONDARY_WEAPON_NAMES(weapon_index));
 	}
 
 	if (Game_mode & GM_MULTI)
@@ -913,7 +919,7 @@ int pick_up_primary(int weapon_index)
 		PALETTE_FLASH_ADD(7,14,21);
 
    if (weapon_index!=LASER_INDEX)
-   	HUD_init_message(HM_DEFAULT, "%s!",PRIMARY_WEAPON_NAMES(weapon_index));
+   	HUD_init_message(HM_DEFAULT|HM_REDUNDANT, "%s!",PRIMARY_WEAPON_NAMES(weapon_index));
 
 	return 1;
 }

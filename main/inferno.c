@@ -371,7 +371,7 @@ int main(int argc, char *argv[])
 
 	setbuf(stdout, NULL); // unbuffered output via printf
 #ifdef _WIN32
-	if (GameArg.SysShowCmdHelp || GameArg.DbgVerbose >= CON_VERBOSE)
+	if (GameArg.SysShowCmdHelp || GameArg.DbgVerbose >= CON_DEBUG)
 	{
 		if (AllocConsole())
 		{

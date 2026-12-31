@@ -40,6 +40,10 @@ void ogl_particles_engine_disc(const float pos[3], const float right[3], const f
 void ogl_particles_update(double now);
 /* in the 3D view, after the world and its objects */
 void ogl_particles_draw(void);
+// a ring spreading from a blast: its widest radius, seconds and colour
+void ogl_particles_ring(const float pos[3], float radius, float life, const float color[3]);
+// the fusion wall hit, facing the eye: the explosion's size, and how many seconds its stages take
+void ogl_particles_fusion_hit(const float pos[3], float size, float life);
 /* forget them all (a new level, the option turned off) */
 void ogl_particles_clear(void);
 /* Enhanced Explosions is on and allowed */

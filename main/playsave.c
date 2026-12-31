@@ -110,6 +110,13 @@ int new_player_config()
 	PlayerCfg.ControlType=0; // Assume keyboard
 	memcpy(PlayerCfg.KeySettings, DefaultKeySettings, sizeof(DefaultKeySettings));
 	clear_observer_control_settings();
+	// demo playback keys (Controls > Observer controls), until the pilot changes them: Space plays / pauses, Left and
+	// Right step a frame (hold Shift with them to rewind / fast forward)
+	PlayerCfg.ObserverControlSettings[0][(OBSERVER_CONTROL_DEMO_PLAY - 1) * NUM_OBSERVER_BINDINGS_PER_ACTION] = KEY_SPACEBAR;
+	PlayerCfg.ObserverControlSettings[0][(OBSERVER_CONTROL_DEMO_FF - 1) * NUM_OBSERVER_BINDINGS_PER_ACTION] = KEY_RIGHT;
+	PlayerCfg.ObserverControlSettings[0][(OBSERVER_CONTROL_DEMO_RW - 1) * NUM_OBSERVER_BINDINGS_PER_ACTION] = KEY_LEFT;
+	PlayerCfg.ObserverControlSettings[0][(OBSERVER_CONTROL_DEMO_MODIFIER - 1) * NUM_OBSERVER_BINDINGS_PER_ACTION] = KEY_LSHIFT;
+	PlayerCfg.ObserverControlSettings[0][(OBSERVER_CONTROL_DEMO_MODIFIER - 1) * NUM_OBSERVER_BINDINGS_PER_ACTION + 1] = KEY_RSHIFT;
 	memcpy(PlayerCfg.KeySettingsD2X, DefaultKeySettingsD2X, sizeof(DefaultKeySettingsD2X));
 	kc_set_controls();
 
@@ -1469,6 +1476,8 @@ int read_netgame_settings_file(const char *filename, netgame_info *ng, int no_na
 	}
 
 	PHYSFS_close(file);
+
+	multi_check_netgame(ng);
 
 	return 0;
 }

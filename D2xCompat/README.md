@@ -4,6 +4,9 @@ Compatible with [D2x Raytracer](https://github.com/rethinkalot/D2x-Raytracer/tre
 
 ## Multiplayer
 
+- **Hardened Against Tampering**
+Text and settings from other players and hosts are now checked: hostile names, bad game settings and oversized packets can't crash your game.
+
 - **Faster, steadier netcode.** In-game traffic now runs over SLikeNet for ship positions and combat actions. Lobby, joining, discovery and observers share the same single port (42424 by default), so there is nothing extra to open.
 - **Real delivery modes.** Late or out-of-order position packets are dropped and the newest wins. Important game data is delivered reliably and in order, and the rest stays unreliable. The acknowledgement counter is now 32-bit, so long games don't wrap it.
 - **Up to 90 packets per second.** The Packets Per Second setting (10-90) now holds its target even when frames run late.

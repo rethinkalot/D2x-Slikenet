@@ -93,6 +93,7 @@ typedef struct shield_player
 	float  last_shields;          // < 0: not tracked yet
 	double shield_restarted;
 	double spawned_at;            // appeared then (kept across the reset when it reappears)
+	int    was_dead;              // no live ship last frame: the next live one has just spawned
 	double collapse_started;
 	int    shield_collapsed;
 	int    was_invulnerable;
@@ -430,6 +431,8 @@ static void build_player_bubble(RT_ShieldEffects *fx, int pnum, double now)
 	if ((pnum != Player_num && Players[pnum].connected != CONNECT_PLAYING) || Players[pnum].objnum < 0)
 	{
 		sp->signature = -1;
+		sp->was_dead = 1;
+		sp->known = sp->invulnerable = 0; // the next ship starts clean: no invulnerability left over from this one
 		reset_player_visuals(sp);
 		return;
 	}
@@ -438,6 +441,8 @@ static void build_player_bubble(RT_ShieldEffects *fx, int pnum, double now)
 	{
 		// Dead (ghost) or gone: start fresh when the ship reappears.
 		sp->signature = -1;
+		sp->was_dead = 1;
+		sp->known = sp->invulnerable = 0; // the next ship starts clean: no invulnerability left over from this one
 		reset_player_visuals(sp);
 		return;
 	}
@@ -449,6 +454,16 @@ static void build_player_bubble(RT_ShieldEffects *fx, int pnum, double now)
 		if (Newdemo_state == ND_STATE_PLAYBACK && bubble_choice_on())
 			sp->spawned_at = spawn_now();
 	}
+	// The spawn-in does not rest on the appearance message alone: any ship going from dead to alive gets it, live and in demos
+	if (sp->was_dead && !(pnum == Player_num && Player_is_dead))
+	{
+		sp->was_dead = 0;
+		if (bubble_choice_on() && spawn_now() - sp->spawned_at > 1.0)
+			sp->spawned_at = spawn_now();
+		if (GameArg.DbgGlDebug) // -gldebug
+			con_printf(CON_NORMAL, "Spawn-in: player %d alive again, lighting %s, cloaked %s\n", pnum,
+				bubble_choice_on() ? "on" : "off (no bubble)", (Players[pnum].flags & PLAYER_FLAGS_CLOAKED) ? "yes (no bubble)" : "no");
+	}
 	if (Players[pnum].flags & PLAYER_FLAGS_CLOAKED)
 		return;
 
@@ -457,6 +472,7 @@ static void build_player_bubble(RT_ShieldEffects *fx, int pnum, double now)
 		// Your own ship (VR): read the local state directly.
 		if (Player_is_dead)
 		{
+			sp->was_dead = 1;
 			reset_player_visuals(sp);
 			return;
 		}
@@ -576,6 +592,9 @@ static void build_player_bubble(RT_ShieldEffects *fx, int pnum, double now)
 			hit_age >= 0.0 && hit_age < SHIELD_LIFETIME && (!active || hit->started > active->started))
 			active = hit;
 	}
+
+	if (spawning)
+		invulnerable = invul_ending = destabilizing = restarting = collapsing = 0;
 
 	if (!active && !invulnerable && !invul_ending && !destabilizing && !restarting && !collapsing && !spawning && sp->charge <= 0.0f)
 		return;
@@ -840,6 +859,7 @@ extern void ogl_xray_redraw_end(void);
 extern void draw_polygon_object(object *obj);
 extern void ogl_xray_hits(int n, const float hit[][4], const float centre[3], const float whit[][4]);
 static int Observer_xray;
+int observer_xray_on(void) { return Observer_xray; }
 extern int ogl_xray_style; /* arch/ogl: 0 the solid ship, 1 a glowing line round it */
 extern int ogl_xray_skin;  /* arch/ogl: the colour skin of the ship the outline pass is drawing */
 

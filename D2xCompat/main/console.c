@@ -58,8 +58,8 @@ static void con_add_buffer_line(int priority, char *buffer)
  *   -verbose : event, input and window diagnostics (CON_VERBOSE)
  *
  * Either flag on its own shows only its own tier; both together show both.
- * Everything else keeps the plain level comparison, so CON_DEBUG rides on
- * -debug and the notices below it are always emitted. */
+ * CON_DEBUG developer lines need both; everything else keeps the plain level
+ * comparison, so the notices below it are always emitted. */
 static int con_priority_enabled(int priority)
 {
 	if (CON_IS_NET_PRIORITY(priority))
@@ -67,6 +67,10 @@ static int con_priority_enabled(int priority)
 
 	if (priority == CON_VERBOSE)
 		return GameArg.DbgVerboseGiven;
+
+	// Developer chatter needs both flags, so -debug alone stays on the network lines
+	if (priority == CON_DEBUG)
+		return (int)GameArg.DbgVerbose >= CON_DEBUG && GameArg.DbgVerboseGiven;
 
 	return priority <= (int)GameArg.DbgVerbose;
 }
@@ -85,7 +89,7 @@ void con_printf(int priority, const char *fmt, ...)
 		char *p1, *p2;
 
 		va_start (arglist, fmt);
-		vsprintf (buffer,  fmt, arglist);
+		vsnprintf (buffer, CON_LINE_LENGTH - 1, fmt, arglist);
 		va_end (arglist);
 
 		/* Strip terminal ANSI codes for the game console and saved log. */
@@ -324,6 +328,28 @@ void con_flush_log(void)
 {
 	if (gamelog_fp)
 		PHYSFS_flush(gamelog_fp);
+}
+
+void con_log_only(const char *fmt, ...)
+{
+	// Written to gamelog.txt only: never shown on the console, so the network telemetry layout stays as it is
+	va_list arglist;
+	char buffer[CON_LINE_LENGTH];
+	struct tm *lt;
+	time_t t;
+
+	if (!gamelog_fp)
+		return;
+	va_start(arglist, fmt);
+	vsnprintf(buffer, sizeof(buffer), fmt, arglist);
+	va_end(arglist);
+	t = time(NULL);
+	lt = localtime(&t);
+#ifdef _WIN32
+	PHYSFSX_printf(gamelog_fp, "%02i:%02i:%02i %s\r\n", lt->tm_hour, lt->tm_min, lt->tm_sec, buffer);
+#else
+	PHYSFSX_printf(gamelog_fp, "%02i:%02i:%02i %s\n", lt->tm_hour, lt->tm_min, lt->tm_sec, buffer);
+#endif
 }
 
 void con_init(void)

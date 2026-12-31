@@ -19,7 +19,7 @@ static unsigned int UDP_num_recvfrom = 0, UDP_len_recvfrom = 0;
 static unsigned int UDP_pdata_tx_updates = 0, UDP_pdata_rx_updates = 0;
 
 /* Seconds between traffic summary lines. */
-#define TRAFFIC_STAT_INTERVAL 5
+#define TRAFFIC_STAT_INTERVAL 19
 // #define PACKET_LOG_INTERVAL F1_0
 
 // static fix64 last_packet_tx_log_time = 0, last_packet_rx_log_time = 0;

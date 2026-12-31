@@ -30,6 +30,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "game.h"
 #include "dxxerror.h"
 #include "wall.h"
+#include "vclip.h"
 #include "piggy.h"
 #include "text.h"
 #include "kconfig.h"
@@ -351,6 +352,40 @@ void digi_start_sound_object(int i)
 
 // A one-shot sound at a place, played from where the viewer is. A demo records it by place, so watching
 // another player plays it from their point of view; older demos and v1 recordings keep the pan and volume.
+// Door and player spawn sounds keep their direction as the ship turns; their volume stays as it was at the start
+#define DIR_SOUNDS 16
+extern unsigned digi_channel_serials[]; // arch/sdl/digi_mixer.c
+static struct { int channel; unsigned serial; vms_vector pos; } Dir_sounds[DIR_SOUNDS];
+static int Dir_next = 0;
+
+static int digi_sound_is_directional( int soundnum )
+{
+	int i;
+	if ( soundnum == Vclip[VCLIP_PLAYER_APPEARANCE].sound_num )
+		return 1;
+	for ( i = 0; i < Num_wall_anims; i++ )
+		if ( WallAnims[i].open_sound == soundnum || WallAnims[i].close_sound == soundnum )
+			return 1;
+	return 0;
+}
+
+static void digi_dir_sounds_update( void )
+{
+	int i;
+	if ( !Viewer )
+		return;
+	for ( i = 0; i < DIR_SOUNDS; i++ ) {
+		vms_vector to_sound;
+		fix sinang, cosang;
+		if ( !Dir_sounds[i].serial || digi_channel_serials[Dir_sounds[i].channel] != Dir_sounds[i].serial )
+			continue;	// unused, or the channel now plays something else
+		vm_vec_normalized_dir_quick( &to_sound, &Dir_sounds[i].pos, &Viewer->pos );
+		fix_sincos( vm_vec_delta_ang_norm( &Viewer->orient.rvec, &to_sound, &Viewer->orient.uvec ), &sinang, &cosang );
+		if ( GameCfg.ReverseStereo ) cosang *= -1;
+		digi_set_channel_pan( Dir_sounds[i].channel, ( cosang + F1_0 ) / 2 );
+	}
+}
+
 void digi_play_sound_at( int org_soundnum, short segnum, vms_vector *pos, fix max_volume, fix max_distance )
 {
 	int volume, pan;
@@ -362,7 +397,19 @@ void digi_play_sound_at( int org_soundnum, short segnum, vms_vector *pos, fix ma
 	if ( Newdemo_state == ND_STATE_RECORDING && newdemo_record_sound_at( org_soundnum, segnum, pos, max_volume, max_distance ) )
 		Digi_sound_at_recorded = 1;
 	digi_get_sound_loc( &Viewer->orient, &Viewer->pos, Viewer->segnum, pos, segnum, max_volume, &volume, &pan, max_distance );
-	digi_play_sample_3d( org_soundnum, pan, volume, 0 );
+	// your own spawn (within a cube) stays centred; a demo that could not record by place keeps the old path
+	if ( digi_sound_is_directional( org_soundnum ) && volume >= 10 && vm_vec_dist( &Viewer->pos, pos ) > 20 * F1_0
+		&& ( Newdemo_state != ND_STATE_RECORDING || Digi_sound_at_recorded ) ) {
+		int soundnum = digi_xlat_sound( org_soundnum );
+		int channel = soundnum < 0 ? -1 : digi_start_sound( soundnum, volume, pan, 0, -1, -1, -1 );
+		if ( channel >= 0 && channel < 256 ) {
+			Dir_sounds[Dir_next].channel = channel;
+			Dir_sounds[Dir_next].serial = digi_channel_serials[channel];
+			Dir_sounds[Dir_next].pos = *pos;
+			Dir_next = ( Dir_next + 1 ) % DIR_SOUNDS;
+		}
+	} else
+		digi_play_sample_3d( org_soundnum, pan, volume, 0 );
 	Digi_sound_at_recorded = 0;
 }
 
@@ -648,6 +695,10 @@ void digi_sync_sounds()
 	int i;
 	int oldvolume, oldpan;
 
+	if ( Newdemo_state != ND_STATE_PLAYBACK ) {
+		extern int digi_mixer_demo_scan; // arch/sdl/digi_mixer.c
+		digi_mixer_demo_scan = 0;
+	}
 	if ( Newdemo_state == ND_STATE_RECORDING)	{
 		if ( !was_recording )	{
 			digi_record_sound_objects();
@@ -658,6 +709,7 @@ void digi_sync_sounds()
 	}
 
 	SoundQ_process();
+	digi_dir_sounds_update();
 
 	for (i=0; i<MAX_SOUND_OBJECTS; i++ )	{
 		if ( SoundObjects[i].flags & SOF_USED )	{
