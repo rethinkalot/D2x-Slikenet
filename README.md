@@ -49,7 +49,7 @@ Your "SLikeNet Peer Link Success" line plays slikenetmsg.wav 2 seconds after a p
 - **Link Failure Reason In The Log**
 When a SLikeNet link fails, gamelog.txt gets one line with the real reason (no dial, no reply, no hello, full or no lane), the address and port dialled, your own port, whether you are host or joiner, and how many other players are linked.
 - **D2x-SLikeNet 1.1 Plays With Redux 1.1**
-D2x-SLikeNet1.1.exe joins and hosts D2X-Redux 1.1 games (protocol 30005), with plain UDP as the fallback when a SLikeNet link cannot come up. It sends the same request ID Redux 1.1 expects, so Redux hosts answer it.
+D2x-SLikeNet.exe joins and hosts D2X-Redux 1.1 games (protocol 30005), with plain UDP as the fallback when a SLikeNet link cannot come up. It sends the same request ID Redux 1.1 expects, so Redux hosts answer it.
 
 ## Running several copies on one PC
 
@@ -159,8 +159,8 @@ Type byebyemonkey in single player for a chase camera 15 units behind your ship.
 Each thruster glows twice: a round fireball that always faces you, and a flat disc fixed right behind the fan. Both are placed from the ship model, fade in and out smoothly, and brighten by speed in three stages: 40% at 58, 65% at 76 and full at 95. They are always on with custom models, whatever the particles option says, and off without custom models.
 - **Steadier Frame Rate**
 Vsync is off and the particle shaders are warmed up at start, so the first explosions in a fight no longer hitch.
-- **Two Builds In One Zip: 1.1 And 1.2**
-The download holds D2x-SLikeNet1.1.exe and D2x-SLikeNet1.2.exe. Play 1.1 to join Redux 1.1 games, and 1.2 for the full OpenGL features with SLikeNet only.
+- **New Names: D2x-SLikeNet.exe And D2x-SLikeNet-GL.exe**
+The download is now D2x-SLikeNetBinaries.zip. It holds D2x-SLikeNet.exe (was 1.1), which joins Redux games, and D2x-SLikeNet-GL.exe (was 1.2), the full OpenGL game. The window titles and main menu match.
 
 ## OpenGL
 
@@ -211,6 +211,24 @@ The red muzzle flash textures fade smoothly now instead of showing hard red blob
 The gun tips of the second pyro are now dark grey, no longer flat black.
 
 ## BugFixes
+
+- **D2x-SLikeNet Plays With Redux 1.2**
+D2x-SLikeNet.exe now joins and hosts Redux 1.2 games as well as 1.1. Joining a 1.2 host with Rebalanced Weapons on is refused.
+
+- **Demo Black Bar Gone**
+Watching a recorded rear view without a cockpit no longer leaves a black bar across the screen.
+
+- **Observer Options Tick With Enter**
+Enter ticks the checkboxes in the observer options menu, and leaving the menu saves them to your profile.
+
+- **RTA And IGT Start Fresh**
+Both timers reset when you leave a game.
+
+- **Spawn Bubble Plays Once In Demos**
+A demo no longer replays the spawn-in bubble when a ship gets a new object number.
+
+- **Bright Ships And Missiles In Demos**
+Ships and missiles are drawn bright in single player and demos, as in Bright Ships net games.
 
 - **Steady Frame Rate in 1.1**
 The 1.1 build no longer writes a log line every frame in net games, so FPS holds steady.
