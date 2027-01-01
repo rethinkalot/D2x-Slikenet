@@ -2321,6 +2321,8 @@ net_udp_level_sync(void)
 	return(0);
 }
 
+int net_udp_host_rebalanced(void); // net_udp.c
+
 int net_udp_do_join_game(ubyte join_as_obs)
 {
 	
@@ -2346,6 +2348,12 @@ int net_udp_do_join_game(ubyte join_as_obs)
 	if (Netgame.levelnum == 0 || Netgame.levelnum > Last_level || Netgame.levelnum < Last_secret_level)
 	{
 		nm_messagebox(NULL, 1, TXT_OK, TXT_NETLEVEL_NMATCH);
+		return 0;
+	}
+
+	if (net_udp_host_rebalanced())
+	{
+		nm_messagebox(TXT_SORRY, 1, TXT_OK, "Host uses Rebalanced Weapons,\nwhich this version does not have.\nYou can't join.");
 		return 0;
 	}
 

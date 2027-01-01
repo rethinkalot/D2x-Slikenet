@@ -25,10 +25,9 @@
 // Test build number at the end of the version text (main menu bottom, window title, log).
 // Display only: the network version stays DXX_VERSION_*. Same number in all four builds
 // (D1/D2 SLikeNet, D1/D2 raytracer); raise by 0.1 for each test build.
-#define D2S_BUILD "1.1"
-#define DESCENT_VERSION "D2x SLikeNet " D2S_BUILD
+#define DESCENT_VERSION "D2x SLikeNet"
 // Window title (the title bar, not the red menu text)
-#define DESCENT_WINDOW_TITLE "D2x-SLikeNet1.1"
+#define DESCENT_WINDOW_TITLE "D2x SLikeNet"
 
 extern const char g_descent_build_datetime[21];
 

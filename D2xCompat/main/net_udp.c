@@ -2694,6 +2694,52 @@ void net_udp_send_endlevel_packet(void)
     }
 }
 
+/* This build also plays with D2x-Redux 1.2: game version 1.2.0, protocol 30006, and the
+ * rebalanced weapons and spawn algorithm bytes right after the team colours instead of at the end of the game info.
+ * As host each address is answered in the version it asked with; as joiner we switch to the
+ * version the host names in its version deny. */
+#define REDUX12_PROTO 30006
+#define NET_UDP_R12_PEERS 32
+static struct _sockaddr net_udp_r12_addr[NET_UDP_R12_PEERS];
+static ubyte net_udp_r12_used[NET_UDP_R12_PEERS];
+static int net_udp_r12_next;
+static int net_udp_join_r12; // the host being joined is Redux 1.2
+static int net_udp_join_rebalanced; // that host has its Rebalanced Weapons on, which this build does not have
+
+static int net_udp_peer_r12(struct _sockaddr *addr)
+{
+    int i;
+
+    for (i = 0; i < NET_UDP_R12_PEERS; i++)
+        if (net_udp_r12_used[i] && is_same_addr(&net_udp_r12_addr[i], addr))
+            return 1;
+    return 0;
+}
+
+static void net_udp_set_peer_r12(struct _sockaddr *addr, int r12)
+{
+    int i;
+
+    for (i = 0; i < NET_UDP_R12_PEERS; i++)
+        if (net_udp_r12_used[i] && is_same_addr(&net_udp_r12_addr[i], addr))
+        {
+            net_udp_r12_used[i] = r12;
+            return;
+        }
+    if (!r12)
+        return;
+    net_udp_r12_addr[net_udp_r12_next] = *addr;
+    net_udp_r12_used[net_udp_r12_next] = 1;
+    net_udp_r12_next = (net_udp_r12_next + 1) % NET_UDP_R12_PEERS;
+}
+
+static void net_udp_put_iver(ubyte *buf, int r12)
+{
+    PUT_INTEL_SHORT(buf, r12 ? 1 : DXX_VERSION_MAJORi);
+    PUT_INTEL_SHORT(buf + 2, r12 ? 2 : DXX_VERSION_MINORi);
+    PUT_INTEL_SHORT(buf + 4, r12 ? 0 : DXX_VERSION_MICROi);
+}
+
 void net_udp_send_version_deny(struct _sockaddr sender_addr)
 {
     ubyte buf[UPID_VERSION_DENY_SIZE];
@@ -2714,6 +2760,18 @@ void net_udp_process_version_deny(ubyte *data, struct _sockaddr sender_addr)
     Netgame.protocol.udp.program_iver[2] = GET_INTEL_SHORT(&data[5]);
     Netgame.protocol.udp.program_iver[3] = GET_INTEL_SHORT(&data[7]);
     con_printf(CON_NET_STATUS, "Join log: host DENIED version %d.%d.%d proto %d\n", Netgame.protocol.udp.program_iver[0], Netgame.protocol.udp.program_iver[1], Netgame.protocol.udp.program_iver[2], Netgame.protocol.udp.program_iver[3]);
+    // The host speaks the other version we know: switch, the join loop asks again
+    int r12 = Netgame.protocol.udp.program_iver[0] == 1 && Netgame.protocol.udp.program_iver[1] == 2 &&
+        Netgame.protocol.udp.program_iver[2] == 0 && Netgame.protocol.udp.program_iver[3] == REDUX12_PROTO;
+    int ours = Netgame.protocol.udp.program_iver[0] == DXX_VERSION_MAJORi && Netgame.protocol.udp.program_iver[1] == DXX_VERSION_MINORi &&
+        Netgame.protocol.udp.program_iver[2] == DXX_VERSION_MICROi && Netgame.protocol.udp.program_iver[3] == MULTI_PROTO_VERSION;
+    if ((r12 && !net_udp_join_r12) || (ours && net_udp_join_r12))
+    {
+        net_udp_join_r12 = r12;
+        net_udp_join_rebalanced = 0;
+        Netgame.protocol.udp.valid = 0;
+        return;
+    }
     Netgame.protocol.udp.valid = -1;
 }
 
@@ -2724,13 +2782,16 @@ void net_udp_request_game_info(struct _sockaddr game_addr, int lite)
     buf[0] = (lite?UPID_GAME_INFO_LITE_REQ:UPID_GAME_INFO_REQ);
     con_printf(CON_NET_STATUS, "Join log: game info request out, v%d.%d.%d proto %d\n", DXX_VERSION_MAJORi, DXX_VERSION_MINORi, DXX_VERSION_MICROi, MULTI_PROTO_VERSION);
     memcpy(&(buf[1]), UDP_REQ_ID, 4);
-    PUT_INTEL_SHORT(buf + 5, DXX_VERSION_MAJORi);
-    PUT_INTEL_SHORT(buf + 7, DXX_VERSION_MINORi);
-    PUT_INTEL_SHORT(buf + 9, DXX_VERSION_MICROi);
+    net_udp_put_iver(buf + 5, !lite && net_udp_join_r12);
     if (!lite)
-        PUT_INTEL_SHORT(buf + 11, MULTI_PROTO_VERSION);
+        PUT_INTEL_SHORT(buf + 11, net_udp_join_r12 ? REDUX12_PROTO : MULTI_PROTO_VERSION);
     
     dxx_sendto (UDP_Socket[0], buf, sizeof(buf), 0, (struct sockaddr *)&game_addr, sizeof(struct _sockaddr));
+    if (lite) // a list request only gets an answer in the host's own version, so ask in both
+    {
+        net_udp_put_iver(buf + 5, 1);
+        dxx_sendto (UDP_Socket[0], buf, sizeof(buf), 0, (struct sockaddr *)&game_addr, sizeof(struct _sockaddr));
+    }
 }
 
 // Check request for game info. Return 1 if sucessful; -1 if version mismatch; 0 if wrong game or some other error - do not process
@@ -2749,7 +2810,10 @@ int net_udp_check_game_info_request(ubyte *data, int lite)
     if (memcmp(&sender_id, UDP_REQ_ID, 4))
         return 0;
     
-    if ((sender_iver[0] != DXX_VERSION_MAJORi) || (sender_iver[1] != DXX_VERSION_MINORi) || (sender_iver[2] != DXX_VERSION_MICROi) || (!lite && sender_iver[3] != MULTI_PROTO_VERSION))
+    int ours = sender_iver[0] == DXX_VERSION_MAJORi && sender_iver[1] == DXX_VERSION_MINORi &&
+        sender_iver[2] == DXX_VERSION_MICROi && (lite || sender_iver[3] == MULTI_PROTO_VERSION);
+    int r12 = sender_iver[0] == 1 && sender_iver[1] == 2 && sender_iver[2] == 0 && (lite || sender_iver[3] == REDUX12_PROTO);
+    if (!ours && !r12)
         return -1;
         
     return 1;
@@ -2775,6 +2839,10 @@ void net_udp_send_game_info(struct _sockaddr sender_addr, ubyte info_upid, ubyte
     
     net_udp_update_netgame(); // Update the values in the netgame struct
     
+    // shortcut: observers get the same bytes as the address given here, so Redux 1.2 observers of
+    // this host are not supported; build a second copy for them if anyone needs it
+    int r12 = net_udp_peer_r12(&sender_addr);
+    
     if (info_upid == UPID_GAME_INFO_LITE)
     {
         ubyte buf[UPID_GAME_INFO_LITE_SIZE];
@@ -2783,9 +2851,7 @@ void net_udp_send_game_info(struct _sockaddr sender_addr, ubyte info_upid, ubyte
         memset(buf, 0, sizeof(buf));
         
         buf[0] = info_upid;								len++;
-        PUT_INTEL_SHORT(buf + len, DXX_VERSION_MAJORi); 						len += 2;
-        PUT_INTEL_SHORT(buf + len, DXX_VERSION_MINORi); 						len += 2;
-        PUT_INTEL_SHORT(buf + len, DXX_VERSION_MICROi); 						len += 2;
+        net_udp_put_iver(buf + len, r12);							len += 6;
         PUT_INTEL_INT(buf + len, Netgame.protocol.udp.GameID);				len += 4;
         memcpy(&(buf[len]), Netgame.game_name, NETGAME_NAME_LEN+1);			len += (NETGAME_NAME_LEN+1);
         memcpy(&(buf[len]), Netgame.mission_title, MISSION_NAME_LEN+1);			len += (MISSION_NAME_LEN+1);
@@ -2819,9 +2885,7 @@ void net_udp_send_game_info(struct _sockaddr sender_addr, ubyte info_upid, ubyte
         memset(buf, 0, sizeof(buf));
 
         buf[0] = info_upid;								len++;
-        PUT_INTEL_SHORT(buf + len, DXX_VERSION_MAJORi); 						len += 2;
-        PUT_INTEL_SHORT(buf + len, DXX_VERSION_MINORi); 						len += 2;
-        PUT_INTEL_SHORT(buf + len, DXX_VERSION_MICROi); 						len += 2;
+        net_udp_put_iver(buf + len, r12);							len += 6;
         //PUT_INTEL_INT(buf + len, Netgame.protocol.udp.GameID);				len += 4;
         for (i = 0; i < MAX_PLAYERS+4; i++)
         {
@@ -2935,6 +2999,10 @@ void net_udp_send_game_info(struct _sockaddr sender_addr, ubyte info_upid, ubyte
         buf[len] = Netgame.DisableGaussSplash; len++;
         buf[len] = Netgame.team_color[0];						len++;
         buf[len] = Netgame.team_color[1];						len++;
+        if (r12) {
+            buf[len] = 0; len++; // Redux 1.2 Rebalanced Weapons: not in this build
+            buf[len] = Netgame.NewSpawnAlgorithm; len++;
+        }
 
         if(info_upid == UPID_SYNC) {
             PUT_INTEL_INT(buf + len, player_token); len += 4; 
@@ -2950,7 +3018,7 @@ void net_udp_send_game_info(struct _sockaddr sender_addr, ubyte info_upid, ubyte
         buf[len] = Netgame.LimitProxDup; len++; // and these after that, the same way
         buf[len] = Netgame.AllowParticles; len++;
         buf[len] = Netgame.AllowCustomTextures; len++;
-        buf[len] = Netgame.NewSpawnAlgorithm; len++; // at the end: a 1.1 build has no such byte and ignores what follows
+        if (!r12) buf[len++] = Netgame.NewSpawnAlgorithm; // at the end: a 1.1 build has no such byte and ignores what follows
         buf[len] = Netgame.SlikenetOnly; len++; // the host's SLikeNet only box, so every player knows the mode
 
         Assert(len <= sizeof(buf));
@@ -3201,6 +3269,12 @@ int net_udp_process_game_info(ubyte *data, int data_len, struct _sockaddr game_a
         Netgame.DisableGaussSplash = data[len]; len++;
         Netgame.team_color[0] = data[len];						len++;
         Netgame.team_color[1] = data[len];						len++;
+        Netgame.NewSpawnAlgorithm = 0; // a 1.1 host without the trailing byte uses the old spawn algorithm
+        net_udp_join_rebalanced = 0;
+        if (net_udp_join_r12) {
+            net_udp_join_rebalanced = data[len]; len++;
+            Netgame.NewSpawnAlgorithm = data[len]; len++;
+        }
 
 		multi_check_netgame(&Netgame);
 
@@ -3247,9 +3321,7 @@ int net_udp_process_game_info(ubyte *data, int data_len, struct _sockaddr game_a
             Netgame.AllowParticles = data[len]; len++;
             Netgame.AllowCustomTextures = data[len]; len++;
         }
-        // a host without it (1.1) uses the old spawn algorithm
-        Netgame.NewSpawnAlgorithm = 0;
-        if (len < data_len) {
+        if (!net_udp_join_r12 && len < data_len) {
             Netgame.NewSpawnAlgorithm = data[len]; len++;
         }
         Netgame.SlikenetOnly = 0; // a host without it (1.1) is not SLikeNet only
@@ -3385,6 +3457,8 @@ void net_udp_process_packet(ubyte *data, struct _sockaddr sender_addr, int lengt
 
         case UPID_GAME_INFO_REQ:		
             result = net_udp_check_game_info_request(data, 0);
+            if (result == 1)
+                net_udp_set_peer_r12(&sender_addr, GET_INTEL_SHORT(&data[7]) == 2);
             if (result == -1)
                 net_udp_send_version_deny(sender_addr);
             else if (result == 1)
@@ -3397,7 +3471,10 @@ void net_udp_process_packet(ubyte *data, struct _sockaddr sender_addr, int lengt
 
         case UPID_GAME_INFO_LITE_REQ:		
             if (net_udp_check_game_info_request(data, 1) == 1)
+            {
+                net_udp_set_peer_r12(&sender_addr, GET_INTEL_SHORT(&data[7]) == 2);
                 net_udp_send_game_info(sender_addr, UPID_GAME_INFO_LITE, 0, 0);
+            }
             break;
         
         case UPID_GAME_INFO_LITE:
@@ -6647,4 +6724,9 @@ void net_udp_kick_all_observers(void)
             net_udp_dump_player(Netgame.observers[i].protocol.udp.addr, 0, DUMP_KICKED);
         }
     }
+}
+
+int net_udp_host_rebalanced(void)
+{
+	return net_udp_join_r12 && net_udp_join_rebalanced;
 }
