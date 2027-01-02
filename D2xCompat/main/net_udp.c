@@ -161,7 +161,6 @@ static int net_udp_get_local_ham_md5(ubyte digest[UPID_HAM_HASH_SIZE])
         {
             contents = (unsigned char *)malloc((size_t)length);
             if (!contents)
-    (void)digest; return 1; /* 1.1 compat: the HAM hash is no longer exchanged or checked */
             {
                 PHYSFS_close(ham);
                 return 0;
@@ -203,7 +202,7 @@ static int net_udp_ham_hash_is_approved(const ubyte digest[UPID_HAM_HASH_SIZE])
 static ubyte net_udp_ham_invalid[MAX_PLAYERS];
 static ubyte net_udp_ham_ok[MAX_PLAYERS]; /* SLikeNet-only games: this player's HAM arrived over the lane and is approved */
 
-// The real HAM check, used only for SLikeNet-only games (the join request no longer carries a HAM hash)
+// The real HAM check: the host for itself, and for joiners in SLikeNet-only games (the join request carries no HAM hash)
 static int net_udp_ham_check(const ubyte digest[UPID_HAM_HASH_SIZE])
 {
     static const char *approved_hashes[] = {
@@ -3982,7 +3981,7 @@ int net_udp_start_game(void)
     int i;
     ubyte local_ham_md5[UPID_HAM_HASH_SIZE];
     if (!net_udp_get_local_ham_md5(local_ham_md5) ||
-        !net_udp_ham_hash_is_approved(local_ham_md5))
+        !net_udp_ham_check(local_ham_md5)) /* the host's own HAM is checked in every game */
     {
         nm_messagebox(TXT_ERROR, 1, TXT_OK,
             "Unsupported data files. Host attempt aborted.");
