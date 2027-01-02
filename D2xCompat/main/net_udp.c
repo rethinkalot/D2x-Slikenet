@@ -916,7 +916,7 @@ int udp_tracker_register()
     pBuf[1] = TRACKER_SYS_VERSION;
     
     // Write the game version (d1 = 1, d2 = 2, x = oshiii)
-    pBuf[2] = 0x01;
+    pBuf[2] = 0x02; /* Descent 2 */
     
     // Write the port we're running on
     PUT_INTEL_SHORT( pBuf+3, atoi( UDP_HostPort ) );
@@ -951,7 +951,7 @@ int udp_tracker_reqgames()
     pBuf[0] = TRACKER_PKT_GAMELIST;
     
 // 	// Put the game version (d1)
-    pBuf[1] = 1;
+    pBuf[1] = 2; /* Descent 2 games */
     
     // If we're IPv6 ready, send that too
 #ifdef IPv6
